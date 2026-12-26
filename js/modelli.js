@@ -1,5 +1,6 @@
 /* Modelli 3D delle caselle speciali. Coordinate locali: +z verso il bordo esterno, y in alto. */
 import * as THREE from '../lib/three.module.min.js';
+import {tegole} from './effetti.js';
 
 const mats=new Map();
 export const mat=(c,o)=>{
@@ -21,7 +22,7 @@ export const cono=(g,r,h,c,x,y,z,n=4)=>pezzo(g,new THREE.ConeGeometry(r,h,n),c,x
 /* tetto a due falde, con il colmo lungo x */
 export function tetto(g,w,d,h,c,x,y,z){
   const geo=new THREE.CylinderGeometry(1,1,w,3);geo.rotateZ(Math.PI/2);geo.rotateX(-Math.PI/2);
-  geo.scale(1,h/1.5,d/1.732);return pezzo(g,geo,c,x,y+h/3,z);
+  geo.scale(1,h/1.5,d/1.732);return pezzo(g,geo,typeof c==='string'?mat(c,{map:tegole()}):c,x,y+h/3,z);
 }
 function insegna(g,testo,w,h,fondo,colore,x,y,z){
   const t=tela(512,Math.round(512*h/w),(q,W,H)=>{
@@ -145,10 +146,10 @@ export function compatta(g,ombre=true){
   via.forEach(o=>o.removeFromParent());
   for(const [m,l] of gruppi){
     const u=new THREE.BufferGeometry();
-    for(const nome of ['position','normal']){
+    for(const nome of ['position','normal','uv']){
       const a=new Float32Array(l.reduce((s,x)=>s+x.attributes[nome].array.length,0));
       let k=0;for(const x of l){a.set(x.attributes[nome].array,k);k+=x.attributes[nome].array.length;}
-      u.setAttribute(nome,new THREE.BufferAttribute(a,3));
+      u.setAttribute(nome,new THREE.BufferAttribute(a,nome==='uv'?2:3));
     }
     const mesh=new THREE.Mesh(u,m);mesh.castShadow=ombre;mesh.receiveShadow=true;g.add(mesh);
   }

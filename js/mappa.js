@@ -3,6 +3,7 @@
    forma delle strade ed edifici sono stilizzati. */
 import * as THREE from '../lib/three.module.min.js';
 import {C} from './data.js';
+import {tegole} from './effetti.js';
 import {tela,mat,box,tetto,cil,sfera,pezzo,compatta} from './modelli.js';
 
 const COORD={
@@ -67,7 +68,7 @@ export function creaMappa(scena){
   for(const v of l){
     const g=new THREE.Group();g.position.set(v.x,0,v.z);mappa.add(g);
     const strada=new THREE.MeshStandardMaterial({color:'#39425e',roughness:.6});
-    const tetti=new THREE.MeshStandardMaterial({color:'#d9603b',roughness:.6});
+    const tetti=new THREE.MeshStandardMaterial({color:'#d9603b',roughness:.6,map:tegole()});
     const piazza=/^(Piazza|Largo)/.test(v.c.n);
     box(g,1.25,.05,piazza?.46:.24,strada,0,.055,0);
     const case_=piazza?[[-.5,-.34],[.5,-.34],[-.55,.34]]:[[-.42,-.23],[-.14,-.23],[.14,-.23],[.42,-.23],[-.28,.23],[.28,.23]];

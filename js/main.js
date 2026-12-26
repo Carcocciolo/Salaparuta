@@ -5,6 +5,8 @@ import {mossaBot} from './bot.js';
 import {creaScena} from './scene.js';
 import {miniature} from './pawns.js';
 import {ospita,entra,codiceNuovo} from './net.js';
+import {suoni,eMuto,cambiaMuto} from './audio.js';
+import {patrimonio,riepilogo} from './statistiche.js';
 
 const $=q=>document.querySelector(q);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,6 +19,7 @@ if(!mioId){mioId=Math.random().toString(36).slice(2,11);salva('sessionStorage','
 let stato=null,modo=null,server=null,client=null,scena=null;
 let visto=null,occupato=false,inAttesa=false,timerBot=null,velocita=1;
 let mostrati={}; // soldi visibili durante le animazioni
+let ultimoTurno=null,filtro='tutto',latenza=null,statViste=false;
 
 function avviso(t){$('#avviso').hidden=!t;$('#avviso').textContent=t||'';}
 
@@ -68,7 +71,7 @@ $('#gioca').onclick=()=>{
 };
 function avviaStanza(){
   modo='host';
-  server=ospita(stato,{cambiato,avviso});
+  server=ospita(stato,{cambiato,avviso,ping:()=>aggiornaLatenza()});
   disegna();
 }
 $('#crea').onclick=()=>{
@@ -79,7 +82,8 @@ $('#crea').onclick=()=>{
 function collegati(code,io){
   modo='ospite';client?.chiudi();
   client=entra(code,io,{
-    benvenuto:id=>{mioId=id;salva('sessionStorage','sp2-id',id);salva('sessionStorage','sp2-sessione',{code,io:{...io,id}});},
+    benvenuto:id=>{mioId=id;salva('sessionStorage','sp2-id',id);salva('sessionStorage','sp2-sessione',{code,io:{...io,id}});salva('localStorage','sp2-ospite',{code,io:{...io,id},quando:Date.now()});},
+    ping:ms=>{latenza=ms;aggiornaLatenza();},
     stato:s=>{stato=s;disegna();},
     avviso
   });
@@ -101,6 +105,13 @@ $('#menu').onclick=()=>{
   if(!confirm(testo)) return;
   togli('sessionStorage','sp2-sessione');location.href=location.pathname;
 };
+function aggiornaLatenza(){
+  if(!stato) return;
+  if(stato.phase==='lobby') $('#lgiocatori').innerHTML=stato.players.map(riga).join('');
+  const e=$('#segnale');
+  if(modo==='ospite'&&latenza!=null){e.hidden=false;e.textContent=latenza+' ms';e.className=latenza<150?'buono':latenza<400?'medio':'lento';}
+}
+addEventListener('pagehide',()=>{if(stato&&(modo==='solo'||modo==='host')&&stato.phase!=='end') salva('localStorage','sp2-'+modo,{stato,mioId,quando:Date.now()});});
 
 /* ---------- mosse ---------- */
 function invia(m){
@@ -141,7 +152,7 @@ function disegna(){
   }
   if(!scena){
     try{
-      scena=creaScena($('#scena'),i=>scheda(i));
+      scena=creaScena($('#scena'),i=>scheda(i),{alHover:fumettoCasella,alPasso:()=>suoni.passo(),alRimbalzo:f=>suoni.rimbalzo(f)});
       scena.onLibera(()=>segnaCamera(''));
       scena.velocita(velocita);
     }catch(e){console.error(e);avviso('Il tuo browser non riesce ad avviare la grafica 3D (WebGL).');return;}
@@ -173,11 +184,23 @@ async function anima(){
     mostrati=Object.fromEntries(stato.players.map(p=>[p.id,p.money]));
     scena.sincronizza(stato);
     if(stato.phase==='play'){
-      const t=diTurno(stato);scena.turno(t.id);
+      const t=diTurno(stato);scena.turno(t.id);scena.evidenzia(t.pos);
+      if(t.id===mioId&&ultimoTurno!==mioId) suoni.turno();
+      ultimoTurno=t.id;
       if(stato.step==='buy'||stato.step==='auction') scena.suCasella(t.pos,6);
     }
   } finally{occupato=false;}
+  if(stato.phase!=='play') scena.evidenzia(null);
   pannelloGiocatori();barra();proprieta();finestre();programmaBot();
+  if(stato.phase==='end'&&!statViste){statViste=true;mostraStatistiche();}
+}
+function fumettoCasella(i,x,y){
+  const e=$('#sugg');
+  if(i===undefined||!stato){e.hidden=true;return;}
+  const c=C[i],pr=stato.props[i],o=pr&&byId(stato,pr.owner);
+  e.innerHTML=`<b style="${c.t==='strada'?'border-bottom:4px solid '+GRUPPI[c.g]:''}">${esc(c.n)}</b>`+
+    (c.p?`<div>${o?`di <span style="color:${o.color}">●</span> ${esc(o.name)}${pr.mort?' (ipotecata)':''}`:'libera · '+c.p+' €'}</div>`:c.t==='tassa'?`<div>paga ${c.v} €</div>`:'');
+  e.hidden=false;e.style.left=Math.min(innerWidth-190,x+14)+'px';e.style.top=Math.min(innerHeight-80,y+14)+'px';
 }
 function fumetto(titolo,testo,ms){
   const f=$('#fumetto');f.hidden=true;void f.offsetWidth;
@@ -196,17 +219,18 @@ async function evento(e,s){
       await scena.pausa(650);break;
     case 'muovi':
       dice(p.name+' va verso '+C[e.a].n);await scena.cammina(e.who,e.da,e.a,e.passo);
-      dice(p.name+' è in '+C[e.a].n);await scena.pausa(500);break;
+      dice(p.name+' è in '+C[e.a].n);if(C[e.a].t==='tassa') suoni.tassa();await scena.pausa(500);break;
     case 'arresto':
-      dice(p.name+' va in prigione!');await scena.arresta(e.who);await scena.pausa(400);break;
+      dice(p.name+' va in prigione!');suoni.prigione();await scena.arresta(e.who);await scena.pausa(400);break;
     case 'carta':
+      suoni.carta();
       await fumetto(e.tipo==='paese'?'Cose di Paese':'Imprevisti',e.testo,2400);break;
-    case 'soldi': soldiVolanti(e.who,e.q);await scena.pausa(250);break;
+    case 'soldi': soldiVolanti(e.who,e.q);suoni.monete(e.q>0);await scena.pausa(250);break;
     case 'compra':
-      scena.suCasella(e.i,5);scena.sincronizza(s);
+      scena.suCasella(e.i,5);scena.sincronizza(s);suoni.acquisto();
       if(C[e.i].t==='strada') scena.suMappa(e.i);
       await fumetto('Venduto!',p.name+' compra '+C[e.i].n,1500);break;
-    case 'casa': scena.suCasella(e.i,4.6);await scena.pausa(250);scena.sincronizza(s);await scena.pausa(600);break;
+    case 'casa': scena.suCasella(e.i,4.6);await scena.pausa(250);scena.sincronizza(s);suoni.costruzione();await scena.costruzione(e.i);await scena.pausa(300);break;
     case 'persi':
       scena.suCasella(20,4.8);scena.mostraSoldi(e.q);
       await fumetto('Piazza Mercato',`${p.name} si è perso ${e.q} € camminando per la piazza!`,1900);break;
@@ -214,7 +238,7 @@ async function evento(e,s){
       scena.suCasella(20,4.8);
       await fumetto('Che fortuna!',`${p.name} trova ${e.q} € per terra e se li intasca.`,1900);scena.mostraSoldi(0);break;
     case 'fallito': await fumetto('Fallimento',p.name+' lascia il paese in bancarotta.',1800);break;
-    case 'vittoria': scena.panoramica();await fumetto('Fine partita',p.name+' è il padrone di Salaparuta!',3200);break;
+    case 'vittoria': scena.panoramica();suoni.vittoria();await fumetto('Fine partita',p.name+' è il padrone di Salaparuta!',3200);break;
   }
 }
 function soldiVolanti(id,q){
@@ -228,9 +252,15 @@ function soldiVolanti(id,q){
 function riga(p){
   const turno=stato.phase==='play'&&diTurno(stato)?.id===p.id;
   return `<div class="giocatore ${turno?'turno':''} ${p.out?'out':''}" data-g="${esc(p.id)}" style="border-left-color:${p.color}">
-    ${figura(p.pawn)}<b>${esc(p.name)}${p.bot?' <i>bot</i>':''}${p.online?'':' <i>assente</i>'}</b>
+    ${figura(p.pawn)}<b>${esc(p.name)}${p.bot?` <i>${p.profilo||'bot'}</i>`:''}${p.online?'':' <i>assente</i>'}${modo!=='solo'&&!p.bot&&p.lat!=null&&stato.phase==='lobby'?` <i>${p.lat} ms</i>`:''}</b>
     ${stato.phase==='lobby'?'':`<span class="soldi">${p.out?'fallito':(mostrati[p.id]??p.money)+' €'}</span>`}
-    ${modo==='host'&&!p.online&&!p.out?`<button data-rimuovi="${esc(p.id)}">Togli</button>`:''}</div>`;
+    ${modo==='host'&&!p.online&&!p.out?`<button data-rimuovi="${esc(p.id)}">Togli</button>`:''}${barraPatrimonio(p)}</div>`;
+}
+/* parte piena: contanti; parte chiara: valore di proprieta' ed edifici */
+function barraPatrimonio(p){
+  if(stato.phase==='lobby'||p.out) return '';
+  const max=Math.max(1,...stato.players.map(x=>patrimonio(stato,x.id))),tot=patrimonio(stato,p.id),soldi=Math.max(0,p.money);
+  return `<span class="patr" title="Patrimonio ${Math.round(tot)} €"><span style="width:${soldi/max*100}%;background:${p.color}"></span><span style="width:${Math.max(0,tot-soldi)/max*100}%;background:${p.color};opacity:.45"></span></span>`;
 }
 function pannelloGiocatori(){$('#giocatori').innerHTML=stato.players.map(riga).join('');}
 const btn=(a,t,extra='',primo=true)=>`<button class="${primo?'primo':''}" data-a="${a}" ${extra}>${t}</button>`;
@@ -241,7 +271,7 @@ function barra(){
     testo='<b>Chi fa il numero più alto inizia.</b><br>'+s.pending.map(id=>esc(byId(s,id).name)+': '+(s.rolls[id]||'…')).join(' · ');
     if(s.pending.includes(mioId)&&!s.rolls[mioId]) az=btn('tira','Tira i dadi');
   } else if(s.phase==='end'){
-    testo='<b>'+esc(vivi(s)[0]?.name||'')+'</b> è il padrone di Salaparuta!';az=btn('esci','Nuova partita');
+    testo='<b>'+esc(vivi(s)[0]?.name||'')+'</b> è il padrone di Salaparuta!';az=btn('esci','Nuova partita')+'<button data-stat>Statistiche</button>';
   } else {
     const t=diTurno(s),mio=t.id===mioId,debito=inDebito(s);
     testo=mio?'<b>Tocca a te</b>':'Tocca a <b>'+esc(t.name)+'</b>';
@@ -265,6 +295,7 @@ function barra(){
   }
   $('#barra').innerHTML=`<div>${testo}</div>${az?`<div class="azioni">${az}</div>`:''}`;
 }
+const genere=t=>/pesca:/.test(t)?'carte':/compra|asta|costruisce|scambio|Affare|ipoteca|riscatta|vende/i.test(t)?'affari':/€|rosso|fallito/.test(t)?'soldi':'altro';
 function proprieta(){
   const me=byId(stato,mioId);if(!me) return;
   const mie=Object.keys(stato.props).map(Number).filter(i=>stato.props[i].owner===mioId).sort((a,b)=>a-b);
@@ -274,11 +305,13 @@ function proprieta(){
   const r=edifici(stato);
   $('#scorte').textContent=`Disponibili in paese: ${r.case} case · ${r.alberghi} alberghi`;
   if(me.money<0) $('#lato').classList.add('aperto');
-  $('#diario').innerHTML=stato.log.map(x=>`<div>${esc(x)}</div>`).join('');
+  $('#filtri').innerHTML=[['tutto','Tutto'],['soldi','Soldi'],['affari','Affari'],['carte','Carte']].map(([k,n])=>`<button data-filtro="${k}" class="${filtro===k?'attiva':''}">${n}</button>`).join('');
+  $('#diario').innerHTML=stato.log.map(x=>[x,genere(x)]).filter(([,g])=>filtro==='tutto'||g===filtro).map(([x,g])=>`<div class="g-${g}">${esc(x)}</div>`).join('')||'<small>Niente da mostrare.</small>';
 }
 
 /* ---------- finestre ---------- */
 let aperta=null;
+function mostraStatistiche(){apri(riepilogo(stato,esc)+'<p style="text-align:right"><button data-chiudi>Chiudi</button></p>','stat');}
 const finestra=$('#finestra');
 function apri(h,tipo,i){finestra.innerHTML=h;aperta={tipo,i};if(!finestra.open) finestra.showModal();}
 function chiudi(){aperta=null;if(finestra.open) finestra.close();}
@@ -303,15 +336,30 @@ function scheda(i){
   }
   apri(h+'<p style="text-align:right"><button data-chiudi>Chiudi</button></p>','casella',i);
 }
-const opzioni=(id,n)=>Object.keys(stato.props).filter(i=>stato.props[i].owner===id&&senzaCase(stato,+i))
-  .map(i=>`<label><input type="checkbox" name="${n}" value="${i}"> ${esc(C[i].n)}</label>`).join('')||'<small>Nessuna proprietà scambiabile</small>';
+/* le proprieta' divise per colore, con quante ne possiede chi le da' */
+const gruppoDi=i=>C[i].t==='strada'?'g'+C[i].g:C[i].t;
+const tutte=k=>C.map((c,i)=>i).filter(i=>C[i].p&&gruppoDi(i)===k);
+function mini(i,n,riceve){
+  const c=C[i];
+  const completa=c.t==='strada'&&riceve&&tutte(gruppoDi(i)).every(j=>j===i||stato.props[j]?.owner===riceve);
+  return `<label class="mini" style="border-top-color:${c.t==='strada'?GRUPPI[c.g]:'#667'}">${n?`<input type="checkbox" name="${n}" value="${i}">`:''}<span>${esc(c.n)}</span><small>${c.p} €${stato.props[i]?.mort?' · ipotecata':''}</small>${completa?'<em>completa il colore</em>':''}</label>`;
+}
+function opzioni(id,n,riceve){
+  const gruppi={};
+  for(const i of Object.keys(stato.props).map(Number).sort((a,b)=>a-b))
+    if(stato.props[i].owner===id&&senzaCase(stato,i)) (gruppi[gruppoDi(i)]||=[]).push(i);
+  return Object.entries(gruppi).map(([k,l])=>{
+    const t=tutte(k),miei=t.filter(j=>stato.props[j]?.owner===id).length;
+    return `<div class="colore"><small>${miei} di ${t.length}</small><div>${l.map(i=>mini(i,n,riceve)).join('')}</div></div>`;
+  }).join('')||'<small>Nessuna proprietà scambiabile</small>';
+}
 function formScambio(to){
   const altri=vivi(stato).filter(p=>p.id!==mioId);if(!altri.length) return;
   to=to||altri[0].id;
   apri(`<h2>Proponi uno scambio</h2>
   <select id="sa">${altri.map(p=>`<option value="${esc(p.id)}" ${p.id===to?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
-  <h3>Tu dai</h3><div class="elenco">${opzioni(mioId,'do')}</div>€ <input id="sdo" type="number" min="0" value="0">
-  <h3>Tu ricevi</h3><div class="elenco">${opzioni(to,'ricevo')}</div>€ <input id="sric" type="number" min="0" value="0">
+  <h3>Tu dai</h3><div class="elenco">${opzioni(mioId,'do',to)}</div>€ <input id="sdo" type="number" min="0" value="0">
+  <h3>Tu ricevi</h3><div class="elenco">${opzioni(to,'ricevo',mioId)}</div>€ <input id="sric" type="number" min="0" value="0">
   <p><button class="primo" id="sinvia">Invia proposta</button> <button data-chiudi>Annulla</button></p>`,'form');
   $('#sa').onchange=e=>formScambio(e.target.value);
   $('#sinvia').onclick=()=>{
@@ -323,10 +371,10 @@ function formScambio(to){
 function finestre(){
   const t=stato.trade;
   if(t&&(t.to===mioId||t.from===mioId)){
-    const lista=(l,e)=>[...l.map(i=>C[i].n),...(e?[e+' €']:[])].map(esc).join(', ')||'niente';
+    const lista=(l,e,riceve)=>`<div class="colore"><div>${l.map(i=>mini(i,'',riceve)).join('')}${e?`<b class="contante">${e} €</b>`:''}${!l.length&&!e?'niente':''}</div></div>`;
     const sonoIo=t.from===mioId,altro=byId(stato,sonoIo?t.to:t.from);
     apri(`<h2>${sonoIo?'In attesa di '+esc(altro.name):esc(altro.name)+' propone'}</h2>
-    <p><b>${sonoIo?'Dai':'Ricevi'}:</b> ${lista(t.give,t.moneyGive)}</p><p><b>${sonoIo?'Ricevi':'Dai'}:</b> ${lista(t.get,t.moneyGet)}</p>
+    <h3>${sonoIo?'Dai':'Ricevi'}</h3>${lista(t.give,t.moneyGive,t.to)}<h3>${sonoIo?'Ricevi':'Dai'}</h3>${lista(t.get,t.moneyGet,t.from)}
     <div class="azioni">${sonoIo?btn('rispondi','Ritira'):btn('rispondi','Accetto','data-ok="1"')+btn('rispondi','Rifiuto','',false)}</div>`,'scambio');
   } else if(aperta?.tipo==='scambio') chiudi();
   else if(aperta?.tipo==='casella') scheda(aperta.i);
@@ -348,12 +396,17 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('[data-rimuovi]');
   if(r){if(confirm('Togliere questo giocatore dalla partita?')) invia({a:'rimuovi',id:r.dataset.rimuovi});return;}
   if(e.target.closest('[data-chiudi]')){chiudi();return;}
+  if(e.target.closest('[data-stat]')){mostraStatistiche();return;}
+  const fl=e.target.closest('[data-filtro]');
+  if(fl){filtro=fl.dataset.filtro;proprieta();return;}
   const c=e.target.closest('[data-casella]');
   if(c) scheda(+c.dataset.casella);
 });
 function segnaCamera(m){document.querySelectorAll('[data-cam]').forEach(x=>x.classList.toggle('attiva',x.dataset.cam===m));}
 document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{scena?.impostaModo(b.dataset.cam);segnaCamera(b.dataset.cam);});
 $('#veloce').onclick=()=>{velocita=velocita===1?2:velocita===2?4:1;scena?.velocita(velocita);$('#veloce').textContent='Vel. '+velocita+'×';};
+const scriviMuto=()=>$('#muto').textContent=eMuto()?'Audio no':'Audio sì';
+scriviMuto();$('#muto').onclick=()=>{cambiaMuto();scriviMuto();};
 $('#apri-lato').onclick=()=>$('#lato').classList.toggle('aperto');
 $('#chiudi-lato').onclick=()=>$('#lato').classList.remove('aperto');
 $('#scambia').onclick=()=>formScambio();
@@ -363,6 +416,11 @@ $('#codice').value=(new URLSearchParams(location.search).get('stanza')||'').toUp
 if($('#codice').value) $('[data-scheda=amici]').click();
 const sess=leggi('sessionStorage','sp2-sessione');
 if(sess&&window.Peer){$('#nome').value=sess.io.name;collegati(sess.code,sess.io);}
+const ospite=leggi('localStorage','sp2-ospite');
+if(!sess&&ospite&&Date.now()-ospite.quando<12*36e5){
+  const b=$('#rientra');b.hidden=false;b.textContent='Rientra nella stanza '+ospite.code;
+  b.onclick=()=>{if(modo||!window.Peer) return;$('#nome').value=ospite.io.name;mioId=ospite.io.id;collegati(ospite.code,ospite.io);};
+}
 const salvate=['solo','host'].map(m=>({m,d:leggi('localStorage','sp2-'+m)})).filter(x=>x.d&&Date.now()-x.d.quando<7*864e5).sort((a,b)=>b.d.quando-a.d.quando);
 if(salvate.length){
   const {m,d}=salvate[0],b=$('#riprendi');

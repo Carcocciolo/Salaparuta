@@ -5,7 +5,7 @@ import {PEDINE} from './data.js';
 const PREFISSO='salaparuta-gioco-v2-';
 export const codiceNuovo=()=>Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
 
-export function ospita(stato,{cambiato,avviso}){
+export function ospita(stato,{cambiato,avviso,ping=()=>{}}){
   const conns=new Map();let peer;
   function apri(){
     avviso('Apro la stanza…');
@@ -31,7 +31,7 @@ export function ospita(stato,{cambiato,avviso}){
           const p=byId(stato,pid);
           if(p&&!p.online){p.online=true;cambiato();}
           if(d.k==='azione'){azione(stato,pid,d.m,false);cambiato();}
-          if(d.k==='ping') c.send({k:'pong'});
+          if(d.k==='ping'){c.send({k:'pong',t:d.t});if(p&&d.lat!=null){p.lat=d.lat;ping();}}
         }
       });
       c.on('close',()=>{const p=pid&&byId(stato,pid);if(p&&conns.get(pid)===c){p.online=false;cambiato();}});
@@ -51,8 +51,9 @@ export function ospita(stato,{cambiato,avviso}){
   return {diffondi:()=>conns.forEach(c=>{if(c.open) c.send({k:'stato',stato});})};
 }
 
-export function entra(code,{id,name,pawn},{stato,benvenuto,avviso}){
-  let peer,conn,ultimo=0,dentro=false,mioId=id;
+export function entra(code,{id,name,pawn},{stato,benvenuto,avviso,ping=()=>{}}){
+  let peer,conn,ultimo=0,dentro=false,mioId=id,lat=null;
+  const batti=()=>{if(conn?.open) conn.send({k:'ping',t:performance.now(),lat});};
   function collega(){
     peer?.destroy();
     peer=new window.Peer();ultimo=Date.now();
@@ -61,7 +62,8 @@ export function entra(code,{id,name,pawn},{stato,benvenuto,avviso}){
       conn.on('open',()=>conn.send({k:'ciao',id:mioId,name,pawn}));
       conn.on('data',d=>{
         ultimo=Date.now();
-        if(d.k==='sei'){mioId=d.id;dentro=true;avviso('');benvenuto(mioId);}
+        if(d.k==='pong'&&d.t){lat=Math.round(performance.now()-d.t);ping(lat);}
+        if(d.k==='sei'){mioId=d.id;dentro=true;avviso('');benvenuto(mioId);batti();}
         if(d.k==='stato'){avviso('');stato(d.stato);}
         if(d.k==='no'){dentro=false;conn=null;avviso(d.err);}
       });
@@ -71,7 +73,7 @@ export function entra(code,{id,name,pawn},{stato,benvenuto,avviso}){
   avviso('Mi collego…');collega();
   setInterval(()=>{
     if(!dentro) return;
-    if(conn?.open) conn.send({k:'ping'});
+    batti();
     if(Date.now()-ultimo>15000){avviso('Collegamento perso con chi ospita, riprovo…');collega();}
   },4000);
   return {invia:m=>{if(conn?.open) conn.send({k:'azione',m});},chiudi:()=>{dentro=false;peer?.destroy();}};

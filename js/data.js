@@ -4,6 +4,7 @@ export const NOMI_PEDINE={macchina:'Macchina',motore:'Motore',gatto:'Gatto',cane
 /* easter egg: tocca queste pedine in quest'ordine nella schermata iniziale */
 export const SEGRETO=['gatto','cane','pinguino','trattore'];
 export const MAX_CASE=32, MAX_ALBERGHI=12, PERSI_IN_PIAZZA=20;
+export const PROFILI=['aggressivo','prudente','negoziatore'];
 export const NOMI_BOT=['Turi','Ciccio','Peppe','Nino','Rosalia','Saro','Totò','Mimmo','Pina','Vito'];
 export const COLORI=['#ff1f3d','#0077ff','#00c244','#a020f0','#ff7a00','#00c9c8','#ffcc00','#ff2bb0'];
 export const GRUPPI=['#b0522a','#00bfff','#ff1f8f','#ff8000','#ff1f1f','#ffd500','#00c24a','#2a3cff'];

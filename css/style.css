@@ -225,6 +225,38 @@ dialog td+td{text-align:right;font-weight:700}
   #strumenti button{font-size:11px;padding:5px 7px}
 }
 #barra:empty{display:none}
+.giocatore{flex-wrap:wrap;row-gap:2px}
+.patr{display:flex;flex-basis:100%;height:5px;border-radius:3px;overflow:hidden;background:rgba(128,128,128,.3)}
+.patr span{transition:width .5s}
+#sugg{position:fixed;pointer-events:none;background:var(--glass-light);color:var(--inchiostro);border-radius:10px;padding:6px 10px;font-size:13px;max-width:180px;box-shadow:var(--ombra);z-index:4}
+#segnale{align-self:center;font:700 12px system-ui;padding:4px 8px;border-radius:99px;background:#0008}
+#segnale.buono{color:#6bff95}#segnale.medio{color:#ffd500}#segnale.lento{color:#ff7a7a}
+#filtri{display:flex;gap:4px;margin-bottom:6px}
+#filtri button{flex:1;padding:4px;font-size:12px}
+#filtri .attiva{background:var(--cobalto);color:#fff}
+#diario div{border-left:4px solid transparent;padding-left:6px}
+#diario .g-soldi{border-left-color:#14a44d}#diario .g-affari{border-left-color:var(--cobalto)}#diario .g-carte{border-left-color:var(--cotto)}
+.colore{margin-bottom:6px}
+.colore>small{font-weight:700;opacity:.7}
+.colore>div{display:flex;flex-wrap:wrap;gap:6px}
+.elenco .mini,.mini{display:flex;flex-direction:column;width:104px;margin:0;padding:5px;background:#fff;border:2px solid #14102b22;border-top:9px solid;border-radius:8px;font-size:11px;line-height:1.25;cursor:pointer;position:relative;color:var(--inchiostro)}
+.mini input{position:absolute;top:3px;right:3px;margin:0}
+.mini span{font-weight:700;padding-right:14px}
+.mini em{font-style:normal;font-weight:800;color:var(--cotto);font-size:10px}
+.mini:has(input:checked){border-color:var(--cobalto);border-top-color:inherit;background:#e8ecff;box-shadow:0 0 0 2px var(--cobalto)}
+.elenco{max-height:190px}
+.contante{align-self:center;font-size:20px}
+.grafico{width:100%;height:auto}
+.stat th{text-align:left;font-size:11px;text-transform:uppercase}
+.stat td+td,.stat th+th{text-align:right}
+.pallino{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.nota{font-size:12px;margin:0}
+@media (max-width:700px){
+  #lato{top:auto;left:0;right:0;bottom:0;width:auto;height:64vh;border-radius:20px 20px 0 0;transform:translateY(110%)}
+  #lato.aperto{transform:none}
+  #chiudi-lato{padding:10px 16px}
+  .azioni button{min-height:44px}
+}
 @keyframes scendi{from{opacity:0;transform:translateY(-36px)}}
 @keyframes sali{from{opacity:0;transform:translateY(22px) scale(.97)}}
 @keyframes gira{from{opacity:0;transform:translate(-50%,-50%) rotateY(90deg) scale(.65)}}

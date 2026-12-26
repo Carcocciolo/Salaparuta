@@ -19,6 +19,9 @@ Aprire index.html con un doppio clic non funziona: serve un server (GitHub Pages
 | js/pawns.js, js/dice.js | pedine e dadi |
 | js/modelli.js | modelli 3D delle caselle |
 | js/mappa.js | mappa 3D del paese |
+| js/effetti.js | texture ed effetti |
+| js/audio.js | suoni sintetizzati |
+| js/statistiche.js | patrimonio e riepilogo finale |
 | js/net.js | stanze online |
 | js/main.js | menu e interfaccia |
 | lib/ | three.js 0.170.0 e PeerJS 1.5.4 (licenza MIT) |

@@ -16,7 +16,7 @@ function faccia(n){
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 
-export function creaDadi(scena,tween){
+export function creaDadi(scena,tween,alRimbalzo=()=>{}){
   const geo=new THREE.BoxGeometry(LATO,LATO,LATO);
   const mats=FACCE.map(n=>new THREE.MeshStandardMaterial({map:faccia(n),roughness:.3}));
   const dadi=[0,1].map(k=>{
@@ -36,18 +36,20 @@ export function creaDadi(scena,tween){
       asse:new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize(),
       giri:Math.PI*(5+Math.random()*3)
     }));
-    const q=new THREE.Quaternion();
-    return tween(1500,t=>{
+    const q=new THREE.Quaternion(),doppio=d[0]===d[1];
+    /* rimbalzi: [inizio, fine, altezza] */
+    const salti=[[.42,.66,1.1],[.66,.82,.45],[.82,.9,.14]];
+    let colpi=0;const quando=[.42,.66,.82,.9];
+    return tween(1700,t=>{
+      while(colpi<quando.length&&t>=quando[colpi]){alRimbalzo(1-colpi*.22,doppio&&colpi===0);colpi++;}
       dadi.forEach((m,k)=>{
-        const l=lanci[k],u=1-(1-t)**2;
+        const l=lanci[k],u=1-(1-Math.min(1,t/.93))**2;
         m.position.lerpVectors(l.da,l.a,u);
-        /* tre rimbalzi sempre piu' bassi */
         let h=0;
-        if(t<.45) h=(1-(t/.45)**2)*(l.da.y-l.a.y);
-        else if(t<.75) h=Math.sin((t-.45)/.3*Math.PI)*.8;
-        else if(t<.92) h=Math.sin((t-.75)/.17*Math.PI)*.25;
+        if(t<.42) h=(1-(t/.42)**2)*(l.da.y-l.a.y);
+        else for(const [i,f,alto] of salti) if(t>=i&&t<f) h=Math.sin((t-i)/(f-i)*Math.PI)*alto*(k?.85:1);
         m.position.y=l.a.y+h;
-        q.setFromAxisAngle(l.asse,l.giri*(1-Math.min(1,t/.92))**2);
+        q.setFromAxisAngle(l.asse,l.giri*(1-Math.min(1,t/.93))**2.2);
         m.quaternion.copy(q).multiply(l.qf);
       });
     });

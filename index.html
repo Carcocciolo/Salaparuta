@@ -29,6 +29,7 @@
       <div class="riga"><input id="codice" maxlength="5" autocomplete="off" placeholder="CODICE"><button id="entra">Entra</button></div>
     </div>
     <button id="riprendi" class="largo" hidden></button>
+    <button id="rientra" class="largo" hidden></button>
   </section>
 </main>
 
@@ -53,6 +54,8 @@
     <button data-cam="alto" title="Tutto il tabellone dall'alto">Alto</button>
     <button data-cam="paese" title="La mappa di Salaparuta">Paese</button>
     <button id="veloce" title="Velocità delle animazioni">Vel. 1×</button>
+    <button id="muto" title="Suoni">Audio sì</button>
+    <span id="segnale" title="Ritardo del collegamento" hidden></span>
     <button id="apri-lato">Proprietà</button>
     <button id="menu">Esci</button>
   </div>
@@ -61,9 +64,10 @@
     <h3>Le tue proprietà</h3><div id="mie"></div>
     <button id="scambia" class="largo">Proponi uno scambio</button>
     <p id="scorte"></p>
-    <h3>Cronaca del paese</h3><div id="diario"></div>
+    <h3>Cronaca del paese</h3><div id="filtri"></div><div id="diario"></div>
   </aside>
   <div id="fumetto" hidden></div>
+  <div id="sugg" hidden></div>
   <div id="barra"></div>
 </main>
 

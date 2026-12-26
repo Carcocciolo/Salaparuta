@@ -1,4 +1,5 @@
-import {PEDINE,NOMI_PEDINE,COLORI,COSTO_CASA,C,MAZZI,MAX_CASE,MAX_ALBERGHI,PERSI_IN_PIAZZA} from './data.js';
+import {PEDINE,NOMI_PEDINE,COLORI,COSTO_CASA,C,MAZZI,MAX_CASE,MAX_ALBERGHI,PERSI_IN_PIAZZA,PROFILI} from './data.js';
+import {registro,fotografa} from './statistiche.js';
 /* Regole del gioco. azione() e' l'unico punto che modifica la partita. */
 const dado=()=>1+Math.floor(Math.random()*6);
 export const vivi=s=>s.players.filter(p=>!p.out);
@@ -21,7 +22,7 @@ export function aggiungi(s,id,name,pawn,bot){
   if(s.players.some(p=>p.name.toLowerCase()===name.toLowerCase())) return 'Nome già preso.';
   if(!(pawn in NOMI_PEDINE)||s.players.some(p=>p.pawn===pawn)) pawn=PEDINE.find(x=>!s.players.some(p=>p.pawn===x));
   const color=COLORI.find(c=>!s.players.some(p=>p.color===c));
-  s.players.push({id,name,pawn,color,money:1500,pos:0,jail:0,inJail:false,cards:0,out:false,online:true,cred:null,bot:!!bot});
+  s.players.push({id,name,pawn,color,money:1500,pos:0,jail:0,inJail:false,cards:0,out:false,online:true,cred:null,bot:!!bot,profilo:bot?PROFILI[s.players.filter(x=>x.bot).length%PROFILI.length]:null});
   scrivi(s,name+' è entrato in stanza.');
 }
 function paga(s,p,quanto,a){
@@ -43,7 +44,7 @@ export function affitto(s,i,tiro){
 }
 function muovi(s,p,dest,bonus){
   ev(s,{t:'muovi',who:p.id,da:p.pos,a:dest,passo:1});
-  if(bonus&&dest<p.pos){incassa(s,p,200);scrivi(s,p.name+' passa dal VIA! e prende 200 €.');}
+  if(bonus&&dest<p.pos){const g=registro(s).giri;g[p.id]=(g[p.id]||0)+1;incassa(s,p,200);scrivi(s,p.name+' passa dal VIA! e prende 200 €.');}
   p.pos=dest;
   arrivo(s,p);
 }
@@ -55,7 +56,7 @@ function arrivo(s,p){
     if(!pr) s.step='buy';
     else if(pr.owner!==p.id){
       const a=byId(s,pr.owner),q=affitto(s,i,s.dice[0]+s.dice[1]);
-      if(q){scrivi(s,p.name+' paga '+q+' € a '+a.name+'.');paga(s,p,q,a);}
+      if(q){const st=registro(s);st.affitti[a.id]=(st.affitti[a.id]||0)+q;st.vie[i]=(st.vie[i]||0)+q;scrivi(s,p.name+' paga '+q+' € a '+a.name+'.');paga(s,p,q,a);}
     }
   } else if(c.t==='piazza'){
     if(s.persi){const q=s.persi;s.persi=0;ev(s,{t:'trovati',who:p.id,q});incassa(s,p,q);scrivi(s,p.name+' trova '+q+' € per terra in Piazza Mercato!');}
@@ -106,7 +107,7 @@ function tira(s,p){
   }
   const n=p.pos+tot;
   ev(s,{t:'muovi',who:p.id,da:p.pos,a:n%40,passo:1});
-  if(n>=40){incassa(s,p,200);scrivi(s,p.name+' passa dal VIA! e prende 200 €.');}
+  if(n>=40){const g=registro(s).giri;g[p.id]=(g[p.id]||0)+1;incassa(s,p,200);scrivi(s,p.name+' passa dal VIA! e prende 200 €.');}
   p.pos=n%40;
   arrivo(s,p);
   if(s.step==='end'&&s.again&&!p.inJail) s.step='roll';
@@ -116,6 +117,7 @@ function prossimo(s){
   const v=vivi(s);
   if(v.length<=1){s.phase='end';if(v[0])ev(s,{t:'vittoria',who:v[0].id});scrivi(s,(v[0]?v[0].name:'Nessuno')+' è il padrone di Salaparuta!');return;}
   do s.turn=(s.turn+1)%s.order.length; while(diTurno(s).out);
+  fotografa(s);
   s.step='roll';s.doubles=0;s.again=false;s.card=null;
   scrivi(s,'Tocca a '+diTurno(s).name+'.');
 }
@@ -254,6 +256,6 @@ function chiudiOrdine(s){
     scrivi(s,'Pareggio a '+max+'! Ritirano: '+primi.map(x=>byId(s,x).name).join(', ')+'.');return;
   }
   const ids=s.players.map(x=>x.id),k=ids.indexOf(primi[0]);
-  s.order=ids.slice(k).concat(ids.slice(0,k));s.turn=0;s.phase='play';s.step='roll';
+  s.order=ids.slice(k).concat(ids.slice(0,k));fotografa(s);s.turn=0;s.phase='play';s.step='roll';
   scrivi(s,'Inizia '+byId(s,primi[0]).name+'!');
 }
