@@ -35,22 +35,7 @@ input[type=range]{width:100%;accent-color:var(--cotto)}
 #lgiocatori{margin-top:12px}
 
 #gioco{position:fixed;inset:0;overflow:hidden}
-#scena{position:absolute;inset:0;width:100%;height:100%;background:#e8e4d8}
-#mappa-geografica{position:absolute;inset:0;width:100%;height:100%;z-index:0;background:#e8e4d8}
-.mappa-intestazione{position:absolute;z-index:500;top:76px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px;border-radius:12px;background:#fffdf0ed;color:#1f2440;box-shadow:0 3px 14px #0003;pointer-events:none;white-space:nowrap}
-.mappa-intestazione b{font:700 20px Georgia,serif}
-.mappa-intestazione span{font-size:9px;letter-spacing:1.6px}
-.mappa-legenda{position:absolute;z-index:500;bottom:104px;left:12px;padding:7px 10px;border-radius:9px;background:#fffdf0ed;color:#1f2440;font-size:11px;box-shadow:0 2px 8px #0002}
-.mappa-legenda:before{content:attr(data-soldi);display:block;font-weight:700}
-.mappa-legenda span{margin-left:8px;color:#2459a8}
-.casella-map-icon,.pedina-map-icon{background:transparent;border:0}
-.casella-pin{width:26px;height:26px;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;box-shadow:0 1px 5px #0008;font-size:10px;font-weight:800;color:#20243a;background:var(--pin,#fff)}
-.casella-pin.strada{border-radius:7px;border-bottom:5px solid var(--pin,#fff)}
-.casella-pin.speciale{background:#f1c84b}
-.pedina-map{width:28px;height:28px;border:3px solid white;border-radius:50%;background:var(--pawn);box-shadow:0 2px 8px #0009;display:grid;place-items:center;color:white;font-weight:900;text-shadow:0 1px 2px #000}
-#dadi-mappa{position:absolute;z-index:600;top:112px;left:50%;transform:translateX(-50%);display:none;gap:8px;pointer-events:none}
-#dadi-mappa.visibili{display:flex}
-#dadi-mappa span{width:42px;height:42px;display:grid;place-items:center;border:2px solid #26314d;border-radius:9px;background:#fffdf0;color:#20243a;font-size:23px;font-weight:900;box-shadow:0 3px 8px #0005}
+#scena,#scena canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
 #giocatori{position:absolute;top:10px;left:10px;width:210px;display:flex;flex-direction:column;gap:6px}
 .giocatore{display:flex;align-items:center;gap:8px;background:var(--carta);border:2px solid var(--inchiostro);border-left-width:10px;border-radius:10px;padding:4px 8px;transition:transform .25s,background .25s}
 .giocatore img{width:34px;height:34px}
@@ -85,7 +70,7 @@ dialog td+td{text-align:right}
 #avviso{position:fixed;left:50%;top:60px;transform:translateX(-50%);background:var(--cotto);color:#fff;padding:8px 16px;border-radius:20px;z-index:10;max-width:90vw;text-align:center}
 
 @media (max-width:700px){
-  .mappa-intestazione{top:92px}\n  .mappa-legenda{bottom:116px;left:6px}\n  #dadi-mappa{top:138px}\n  #giocatori{top:auto;bottom:auto;left:6px;top:54px;width:150px;gap:4px;font-size:13px}
+  #giocatori{top:auto;bottom:auto;left:6px;top:54px;width:150px;gap:4px;font-size:13px}
   .giocatore img{width:24px;height:24px}
   .giocatore{padding:2px 6px;gap:4px;border-left-width:7px}
   #strumenti{top:6px;right:6px;left:6px;max-width:none}
