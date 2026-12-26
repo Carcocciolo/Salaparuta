@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Salaparuta · il gioco</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<main id="home">
+  <header><h1>Salaparuta</h1><p>il gioco di Salasperduta</p></header>
+  <section class="pannello">
+    <label for="nome">Il tuo nome</label>
+    <input id="nome" maxlength="14" autocomplete="off" placeholder="es. Carco">
+    <label>La tua pedina</label>
+    <div id="pedine"></div>
+    <nav class="schede">
+      <button data-scheda="solo" class="attiva">Da solo</button>
+      <button data-scheda="amici">Con gli amici</button>
+    </nav>
+    <div data-pannello="solo">
+      <label>Avversari bot: <b id="nbot">3</b></label>
+      <input id="bot" type="range" min="1" max="7" value="3">
+      <button class="primo largo" id="gioca">Gioca</button>
+    </div>
+    <div data-pannello="amici" hidden>
+      <button class="primo largo" id="crea">Crea una stanza</button>
+      <div class="riga"><input id="codice" maxlength="5" autocomplete="off" placeholder="CODICE"><button id="entra">Entra</button></div>
+    </div>
+    <button id="riprendi" class="largo" hidden></button>
+  </section>
+</main>
+
+<main id="lobby" hidden>
+  <header><h1>Salaparuta</h1></header>
+  <section class="pannello">
+    <p class="centrato">Codice della stanza</p>
+    <div id="lcodice"></div>
+    <button id="copia" class="largo">Copia il link d'invito</button>
+    <div id="lgiocatori"></div>
+    <button id="piubot" class="largo" hidden>Aggiungi un bot</button>
+    <button class="primo largo" id="inizia" hidden>Inizia la partita</button>
+    <p id="attesa" class="centrato">Aspettiamo che chi ha creato la stanza inizi…</p>
+  </section>
+</main>
+
+<main id="gioco" hidden>
+  <div id="scena"></div>
+  <aside id="giocatori"></aside>
+  <div id="strumenti">
+    <button data-cam="auto" class="attiva" title="La telecamera segue l'azione">🎥 Segui</button>
+    <button data-cam="alto" title="Tutto il tabellone dall'alto">🗺️ Alto</button>
+    <button id="veloce" title="Velocità delle animazioni">⏩ 1×</button>
+    <button id="apri-lato">📋 Proprietà</button>
+    <button id="menu">✕ Esci</button>
+  </div>
+  <aside id="lato">
+    <button id="chiudi-lato">✕</button>
+    <h3>Le tue proprietà</h3><div id="mie"></div>
+    <button id="scambia" class="largo">Proponi uno scambio</button>
+    <p id="scorte"></p>
+    <h3>Cronaca del paese</h3><div id="diario"></div>
+  </aside>
+  <div id="fumetto" hidden></div>
+  <div id="barra"></div>
+</main>
+
+<dialog id="finestra"></dialog>
+<div id="avviso" role="status" hidden></div>
+
+<script src="lib/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
