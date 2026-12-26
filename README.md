@@ -17,6 +17,10 @@ Aprire index.html con un doppio clic non funziona: serve un server (GitHub Pages
 | js/bot.js | come giocano i bot |
 | js/scene.js | tavolo 3D e telecamera |
 | js/pawns.js, js/dice.js | pedine e dadi |
+| js/modelli.js | modelli 3D delle caselle |
+| js/mappa.js | mappa 3D del paese |
 | js/net.js | stanze online |
 | js/main.js | menu e interfaccia |
 | lib/ | three.js 0.170.0 e PeerJS 1.5.4 (licenza MIT) |
+
+Posizioni delle vie: © contributori OpenStreetMap (ODbL), tramite distanzechilometriche.net. Forme ed edifici della mappa sono stilizzati.
