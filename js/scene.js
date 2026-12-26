@@ -197,57 +197,89 @@ export function creaScena(contenitore,alClick){
     m.rotation.y=angolo(lato(i));m.userData.i=i;m.castShadow=false;return m;
   });
 
-  /* arredo 3D del paese */
-  function albero(x,z,s=1){
-    mesh(new THREE.CylinderGeometry(.055*s,.085*s,.38*s,8),std(0x6b4a2b),V(x,.19*s,z));
-    mesh(new THREE.IcosahedronGeometry(.26*s,1),std(0x5d7a32,{flatShading:true}),V(x,.50*s,z));
-    mesh(new THREE.IcosahedronGeometry(.18*s,1),std(0x769641,{flatShading:true}),V(x+.08*s,.64*s,z-.06*s));
-  }
-  function casetta(x,z,w,h,c){
-    w*=.68;h*=.62;z+=.25;
-    const g=new THREE.Group();g.position.set(x,0,z);scena.add(g);
-    mesh(new THREE.BoxGeometry(w,h,w),std(c),V(0,h/2,0),g);
-    const tetto=mesh(new THREE.ConeGeometry(w*.82,w*.48,4),std(0xb9532f),V(0,h+w*.24,0),g);
-    tetto.rotation.y=Math.PI/4;
-    /* finestre luminose */
-    const fin=std(0xffe599,{emissive:0xffb84d,emissiveIntensity:.55});
-    mesh(new THREE.BoxGeometry(w*.22,h*.28,.02),fin,V(-w*.2,h*.55,w/2+.01),g);
-    mesh(new THREE.BoxGeometry(w*.22,h*.28,.02),fin,V(w*.2,h*.55,w/2+.01),g);
-    /* portone */
-    mesh(new THREE.BoxGeometry(w*.24,h*.38,.02),std(0x5a3418),V(0,h*.19,w/2+.01),g);
-  }
-  function lampione(x,z){
-    mesh(new THREE.CylinderGeometry(.022,.03,.65,8),std(0x2a2d34,{metalness:.6,roughness:.4}),V(x,.325,z));
-    mesh(new THREE.SphereGeometry(.075,12,10),std(0xfff1b5,{emissive:0xffd35c,emissiveIntensity:1.1}),V(x,.68,z));
+  /* Mappa 3D reale di Salaparuta (OpenStreetMap via Overpass API) + marker proprietà */
+  const OSM_LAT = 37.7568, OSM_LON = 12.9718, OSM_ZOOM = 16;
+  const MAP_SIZE = 9;
+  const nTiles = Math.pow(2, OSM_ZOOM);
+  const txC = Math.floor(lon2tile(OSM_LON, OSM_ZOOM));
+  const tyC = Math.floor(lat2tile(OSM_LAT, OSM_ZOOM));
+  const tileLeft = txC - 1, tileRight = txC + 2;
+  const tileTop = tyC - 1, tileBottom = tyC + 2;
+  const lonMin = tileLeft / nTiles * 360 - 180;
+  const lonMax = tileRight / nTiles * 360 - 180;
+  const tile2lat = y => { const n = Math.PI - 2 * Math.PI * y / nTiles; return 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))); };
+  const latMax = tile2lat(tileTop), latMin = tile2lat(tileBottom);
+
+  function ll2xz(lat, lon) {
+    const u = (lon - lonMin) / (lonMax - lonMin);
+    const v = (latMax - lat) / (latMax - latMin);
+    return [(u - 0.5) * MAP_SIZE, (v - 0.5) * MAP_SIZE];
   }
 
-  casetta(-2.65,-3.1,.82,.62,0xf1dfb6);
-  casetta(-1.68,-3.42,.62,.82,0xe8c58f);
-  casetta(2.12,-3.22,.72,.58,0xf6ead0);
-  casetta(3.05,-2.82,.58,.52,0xd99f74);
+  const osmGroup = new THREE.Group();
+  scena.add(osmGroup);
+  let osmGrow = 0;
 
-  /* campanile con orologio e croce */
-  const camp=new THREE.Group();camp.position.set(.2,0,-3.05);scena.add(camp);
-  mesh(new THREE.BoxGeometry(.42,.18,.42),std(0xd9cab0),V(0,.09,0),camp);
-  mesh(new THREE.BoxGeometry(.36,1.08,.36),std(0xf1dfb6),V(0,.68,0),camp);
-  const cusp=mesh(new THREE.ConeGeometry(.31,.42,4),std(0x23479b),V(0,1.42,0),camp);
-  cusp.rotation.y=Math.PI/4;
-  mesh(new THREE.BoxGeometry(.035,.18,.035),std(0xf2c53d,{metalness:.6,roughness:.3}),V(0,1.68,0),camp);
-  mesh(new THREE.BoxGeometry(.12,.035,.035),std(0xf2c53d,{metalness:.6,roughness:.3}),V(0,1.72,0),camp);
-  mesh(new THREE.CircleGeometry(.105,24),std(0xfffaf0),V(0,.95,.185),camp);
-  mesh(new THREE.BoxGeometry(.015,.07,.01),std(0x1f2440),V(0,.975,.192),camp);
-  mesh(new THREE.BoxGeometry(.055,.015,.01),std(0x1f2440),V(.02,.95,.192),camp);
+  async function caricaEdificiOSM() {
+    try {
+      const q = `[out:json][timeout:12];way["building"](${latMin.toFixed(5)},${lonMin.toFixed(5)},${latMax.toFixed(5)},${lonMax.toFixed(5)});out geom;`;
+      const res = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q));
+      if (!res.ok) return;
+      const data = await res.json();
+      const bMatBase = std(0xe8e2d5, { roughness: 0.72, metalness: 0.05 });
+      const bMatAccent = std(0xd8cfbe, { roughness: 0.68, metalness: 0.08 });
+      const roofLineMat = new THREE.LineBasicMaterial({ color: 0x1f2440, transparent: true, opacity: 0.25 });
 
-  /* fontanella al centro nord */
-  mesh(new THREE.CylinderGeometry(.26,.30,.12,16),std(0xd8d2c5),V(.2,.06,-2.1));
-  mesh(new THREE.CylinderGeometry(.2,.2,.06,16),std(0x4ea3d9,{roughness:.15,metalness:.2}),V(.2,.11,-2.1));
-  mesh(new THREE.CylinderGeometry(.04,.06,.24,10),std(0xd8d2c5),V(.2,.22,-2.1));
+      for (const el of data.elements || []) {
+        if (!el.geometry || el.geometry.length < 3) continue;
+        const pts = el.geometry.map(g => ll2xz(g.lat, g.lon));
+        const shape = new THREE.Shape();
+        pts.forEach(([px, pz], idx) => {
+          if (idx === 0) shape.moveTo(px, -pz);
+          else shape.lineTo(px, -pz);
+        });
+        shape.closePath();
 
-  /* lampioni d'epoca attorno alla piazza */
-  for(const [x,z] of [[-1.1,-2.5],[1.45,-2.5],[-3.3,-1.2],[3.3,-1.2]]) lampione(x,z);
+        const levels = parseFloat(el.tags && (el.tags['building:levels'] || el.tags.levels)) || 0;
+        const hRaw = parseFloat(el.tags && el.tags.height) || (levels > 0 ? levels * 3.2 : (6 + (el.id % 5) * 1.4));
+        const height = Math.max(0.12, Math.min(0.65, hRaw * 0.022));
 
-  /* alberi di ulivo */
-  for(const [x,z,s] of [[-3.8,-2,1],[3.8,-1.6,.9],[-3.7,.2,.8],[3.7,3.6,1],[-3.6,3.5,1.1],[1.2,-3.8,.8],[-.8,-3.8,.7],[3.9,1.2,.7]]) albero(x,z,s*.72);
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+        geo.rotateX(-Math.PI / 2);
+        const m = new THREE.Mesh(geo, (el.id % 3 === 0 ? bMatAccent : bMatBase));
+        m.position.y = 0.025;
+        m.castShadow = true;
+        m.receiveShadow = true;
+        osmGroup.add(m);
+      }
+      osmGroup.scale.y = 0.01;
+      osmGrow = 0.01;
+    } catch (_) {
+      /* fallback silenzioso: resta la mappa 2D OpenStreetMap se offline */
+    }
+  }
+  caricaEdificiOSM();
+
+  /* Coordinate indicative delle proprietà sulla mappa di Salaparuta */
+  const pinGroup = new THREE.Group();
+  scena.add(pinGroup);
+  const pinAnelli = [];
+  function coordProprieta(i) {
+    const k = i % 10, s = lato(i);
+    const t = (k / 10 - 0.5) * 6.4;
+    const off = 3.1;
+    if (s === 0) return [t, off];
+    if (s === 1) return [-off, t];
+    if (s === 2) return [-t, -off];
+    return [off, -t];
+  }
+
+  /* lampioni d'epoca agli angoli della piazza centrale */
+  function lampione(x, z) {
+    mesh(new THREE.CylinderGeometry(.02, .028, .55, 8), std(0x2a2d34, { metalness: .6, roughness: .4 }), V(x, .275, z));
+    mesh(new THREE.SphereGeometry(.065, 10, 8), std(0xfff1b5, { emissive: 0xffd35c, emissiveIntensity: 1.0 }), V(x, .58, z));
+  }
+  for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) lampione(x, z);
 
   /* mazzi di carte impilati */
   [['IMPREVISTI',0xd9714a,-2.65],['COSE DI PAESE',0xe9b94a,2.65]].forEach(([n,c,x])=>{
@@ -407,6 +439,14 @@ export function creaScena(contenitore,alClick){
       const i=+k,a=angolo(lato(i)),col=stato.players.find(p=>p.id===pr.owner)?.color||'#000';
       const t=mesh(new THREE.BoxGeometry(.9,.07,.14),std(col),punto(i,0,.87,.02),extra);t.rotation.y=a;
       if(pr.mort){const v=mesh(new THREE.BoxGeometry(.95,.02,1.5),std(0x333340,{transparent:true,opacity:.55}),punto(i,0,0,.08),extra);v.rotation.y=a;}
+      /* pin 3D sulla mappa centrale per visualizzare le proprietà acquistate */
+      const [px, pz] = coordProprieta(i);
+      const pinH = pr.houses === 5 ? 0.62 : 0.28 + pr.houses * 0.08;
+      const pin = new THREE.Group();
+      pin.position.set(px * 0.85, 0.04, pz * 0.85);
+      mesh(new THREE.CylinderGeometry(0.018, 0.018, pinH, 8), std(col, { emissive: col, emissiveIntensity: 0.25 }), V(0, pinH / 2, 0), pin);
+      mesh(new THREE.SphereGeometry(pr.houses === 5 ? 0.13 : 0.095, 14, 12), std(col, { emissive: col, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.2 }), V(0, pinH + 0.06, 0), pin);
+      extra.add(pin);
       if(pr.houses===5) edificio(punto(i,0,-.6,.06),true,a);
       else for(let n=0;n<pr.houses;n++) edificio(punto(i,-.33+n*.22,-.6,.06),false,a);
     }
@@ -459,6 +499,7 @@ export function creaScena(contenitore,alClick){
       banconota.children[0].rotation.y=.5+Math.sin(t/600)*.12;
       banconota.children[1].position.y=.85+Math.sin(t/350)*.09;
     }
+    if (osmGrow > 0 && osmGrow < 1) { osmGrow = Math.min(1, osmGrow + dt * 1.4); osmGroup.scale.y = 1 - Math.pow(1 - osmGrow, 3); }
     particelle.rotation.y=t*0.00004;
     renderer.render(scena,cam);
   }
