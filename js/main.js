@@ -36,7 +36,7 @@ $('#pedine').onclick=e=>{
   let nuova='';
   if(!sbloccato&&sequenza.join()===SEGRETO.join()){
     sbloccato=true;scelta=nuova='dado';salva('localStorage','sp2-dado',true);
-    avviso('🎲 È comparsa la pedina segreta!');setTimeout(()=>avviso(''),2500);
+    avviso('È comparsa la pedina segreta!');setTimeout(()=>avviso(''),2500);
   }
   disegnaPedine(nuova);
 };
@@ -213,7 +213,7 @@ async function evento(e,s){
       scena.suCasella(20,4.8);
       await fumetto('Che fortuna!',`${p.name} trova ${e.q} € per terra e se li intasca.`,1900);scena.mostraSoldi(0);break;
     case 'fallito': await fumetto('Fallimento',p.name+' lascia il paese in bancarotta.',1800);break;
-    case 'vittoria': scena.panoramica();await fumetto('Fine partita',p.name+' è il padrone di Salaparuta! 🏆',3200);break;
+    case 'vittoria': scena.panoramica();await fumetto('Fine partita',p.name+' è il padrone di Salaparuta!',3200);break;
   }
 }
 function soldiVolanti(id,q){
@@ -227,7 +227,7 @@ function soldiVolanti(id,q){
 function riga(p){
   const turno=stato.phase==='play'&&diTurno(stato)?.id===p.id;
   return `<div class="giocatore ${turno?'turno':''} ${p.out?'out':''}" data-g="${esc(p.id)}" style="border-left-color:${p.color}">
-    ${figura(p.pawn)}<b>${esc(p.name)}${p.bot?' 🤖':''}${p.online?'':' 💤'}</b>
+    ${figura(p.pawn)}<b>${esc(p.name)}${p.bot?' (bot)':''}${p.online?'':' (assente)'}</b>
     ${stato.phase==='lobby'?'':`<span class="soldi">${p.out?'fallito':(mostrati[p.id]??p.money)+' €'}</span>`}
     ${modo==='host'&&!p.online&&!p.out?`<button data-rimuovi="${esc(p.id)}">Togli</button>`:''}</div>`;
 }
@@ -238,9 +238,9 @@ function barra(){
   let testo='',az='';
   if(s.phase==='order'){
     testo='<b>Chi fa il numero più alto inizia.</b><br>'+s.pending.map(id=>esc(byId(s,id).name)+': '+(s.rolls[id]||'…')).join(' · ');
-    if(s.pending.includes(mioId)&&!s.rolls[mioId]) az=btn('tira','🎲 Tira i dadi');
+    if(s.pending.includes(mioId)&&!s.rolls[mioId]) az=btn('tira','Tira i dadi');
   } else if(s.phase==='end'){
-    testo='🏆 <b>'+esc(vivi(s)[0]?.name||'')+'</b> è il padrone di Salaparuta!';az=btn('esci','Nuova partita');
+    testo='<b>'+esc(vivi(s)[0]?.name||'')+'</b> è il padrone di Salaparuta!';az=btn('esci','Nuova partita');
   } else {
     const t=diTurno(s),mio=t.id===mioId,debito=inDebito(s);
     testo=mio?'<b>Tocca a te</b>':'Tocca a <b>'+esc(t.name)+'</b>';
@@ -253,7 +253,7 @@ function barra(){
       if(dentro) az+=[1,10,50].map(v=>btn('offri','+'+v+' €',`data-v="${v}" ${a.bid+v>me.money?'disabled':''}`)).join('')+btn('lascia','Lascio','',false);
     } else if(mio&&!debito){
       if(s.step==='roll'){
-        az=btn('tira',me.inJail?'🎲 Tenta il doppio':'🎲 Tira i dadi');
+        az=btn('tira',me.inJail?'Tenta il doppio':'Tira i dadi');
         if(me.inJail) az+=btn('cauzione','Paga 50 €',me.money<50?'disabled':'',false)+(me.cards?btn('carta','Usa la carta','',false):'');
       } else if(s.step==='buy'){
         const c=C[me.pos];testo+=`<br><b>${esc(c.n)}</b> è libera.`;
@@ -268,7 +268,7 @@ function proprieta(){
   const me=byId(stato,mioId);if(!me) return;
   const mie=Object.keys(stato.props).map(Number).filter(i=>stato.props[i].owner===mioId).sort((a,b)=>a-b);
   $('#mie').innerHTML=mie.map(i=>{const c=C[i],pr=stato.props[i];
-    return `<div class="prop" data-casella="${i}" style="border-color:${c.t==='strada'?GRUPPI[c.g]:'#777'}"><span>${esc(c.n)}</span><span>${pr.mort?'ipotecata':pr.houses===5?'🏨':'🏠'.repeat(pr.houses)}</span></div>`;}).join('')||'<small>Ancora niente.</small>';
+    return `<div class="prop" data-casella="${i}" style="border-color:${c.t==='strada'?GRUPPI[c.g]:'#777'}"><span>${esc(c.n)}</span><span>${pr.mort?'ipotecata':pr.houses===5?' Albergo':'■'.repeat(pr.houses)}</span></div>`;}).join('')||'<small>Ancora niente.</small>';
   $('#scambia').disabled=!!stato.trade||!!stato.auction||me.out||stato.phase!=='play';
   const r=edifici(stato);
   $('#scorte').textContent=`Disponibili in paese: ${r.case} case · ${r.alberghi} alberghi`;
@@ -352,7 +352,7 @@ document.addEventListener('click',e=>{
 });
 function segnaCamera(m){document.querySelectorAll('[data-cam]').forEach(x=>x.classList.toggle('attiva',x.dataset.cam===m));}
 document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{scena?.impostaModo(b.dataset.cam);segnaCamera(b.dataset.cam);});
-$('#veloce').onclick=()=>{velocita=velocita===1?2:velocita===2?4:1;scena?.velocita(velocita);$('#veloce').textContent='⏩ '+velocita+'×';};
+$('#veloce').onclick=()=>{velocita=velocita===1?2:velocita===2?4:1;scena?.velocita(velocita);$('#veloce').textContent='Velocità '+velocita+'×';};
 $('#apri-lato').onclick=()=>$('#lato').classList.toggle('aperto');
 $('#chiudi-lato').onclick=()=>$('#lato').classList.remove('aperto');
 $('#scambia').onclick=()=>formScambio();

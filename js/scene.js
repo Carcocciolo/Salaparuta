@@ -2,6 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import {C,GRUPPI} from './data.js';
 import {creaPedina} from './pawns.js';
+import {modello,creaMappa} from './mondo.js';
 import {creaDadi} from './dice.js';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -32,14 +33,11 @@ function scrivi(x,testo,cx,y,max,px,colore='#1f2440',peso=700){
   l.forEach((r,k)=>x.fillText(r,cx,y+k*(px+6)));
   return y+l.length*(px+6);
 }
-const ICONE={paese:'🏘️',imprevisto:'❓',tassa:'💸',siepe:'🌿',piazza:'🧺',arresto:'👮',visita:'⛓️',via:'➡️',locale:'🍸'};
-const icona=c=>c.n.startsWith('Pizzeria')?'🍕':ICONE[c.t];
-const FONDI={paese:'#f7e3b5',imprevisto:'#f4cdb8',tassa:'#eadcf0',siepe:'#dcebc9',piazza:'#cfe6ea',locale:'#fbe9c0',arresto:'#c9d3ee',visita:'#f3d9b0',via:'#d5ecc4'};
-
+const FONDI={paese:'#ffe066',imprevisto:'#ffb385',tassa:'#e5b3ff',siepe:'#b6f28a',piazza:'#8ff0f5',locale:'#ffd27a',arresto:'#9db8ff',visita:'#ffc15e',via:'#9dff8a'};
 function facciaCasella(c,angolare){
   const W=angolare?410:256,H=410;
   return tela(W,H,x=>{
-    x.fillStyle=FONDI[c.t]||'#fbf5e6';x.fillRect(0,0,W,H);
+    x.fillStyle=FONDI[c.t]||'#fffdf4';x.fillRect(0,0,W,H);
     x.strokeStyle='#1f2440';x.lineWidth=6;x.strokeRect(3,3,W-6,H-6);
     let y=24;
     if(c.t==='strada'){
@@ -47,29 +45,10 @@ function facciaCasella(c,angolare){
       y=124;
       y=scrivi(x,c.n,W/2,y,W-26,44);
     } else {
-      y=scrivi(x,c.t==='via'?'VIA!':c.n,W/2,y,W-30,c.t==='via'?110:42);
-      x.font=(angolare?150:120)+'px serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#1f2440';
-      x.fillText(icona(c)||'',W/2,Math.max(y+85,235));
+      y=scrivi(x,c.t==='via'?'VIA!':c.t==='visita'?'Solo visita':c.n,W/2,y,W-30,c.t==='via'?110:42);
     }
     const sotto=c.p?c.p+' €':c.t==='tassa'?'paga '+c.v+' €':c.t==='via'?'ritira 200 €':'';
     if(sotto) scrivi(x,sotto,W/2,340,W-20,46,'#8a3b1f');
-  });
-}
-
-function centro(){
-  return tela(2048,2048,(x,W)=>{
-    const g=x.createRadialGradient(W/2,W/2,100,W/2,W/2,W*.75);
-    g.addColorStop(0,'#f3e6bd');g.addColorStop(1,'#cdbb7c');x.fillStyle=g;x.fillRect(0,0,W,W);
-    /* piastrelle in stile maiolica */
-    x.strokeStyle='#23479b22';x.lineWidth=5;
-    for(let i=0;i<=8;i++) for(let j=0;j<=8;j++){x.beginPath();x.arc(i*256,j*256,128,0,7);x.stroke();}
-    x.strokeStyle='#23479b';x.lineWidth=26;x.strokeRect(40,40,W-80,W-80);
-    x.strokeStyle='#f2c53d';x.lineWidth=12;x.strokeRect(66,66,W-132,W-132);
-    x.save();x.translate(W/2,W*.47);x.rotate(-.13);x.textAlign='center';x.textBaseline='middle';
-    x.font='italic 700 230px Georgia,serif';x.lineWidth=22;x.strokeStyle='#fffaf0';
-    x.strokeText('SALASPERDUTA',0,0,W-260);x.fillStyle='#b9532f';x.fillText('SALASPERDUTA',0,0,W-260);
-    x.font='600 62px Georgia,serif';x.fillStyle='#1f2440';x.fillText('· il gioco di Salaparuta ·',0,170);
-    x.restore();
   });
 }
 
@@ -79,7 +58,7 @@ export function creaScena(contenitore,alClick){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   contenitore.appendChild(renderer.domElement);
   const scena=new THREE.Scene();
-  scena.background=tela(16,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#12214f');g.addColorStop(1,'#3b66c4');x.fillStyle=g;x.fillRect(0,0,w,h);});
+  scena.background=tela(16,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2b1a8f');g.addColorStop(1,'#22b8ff');x.fillStyle=g;x.fillRect(0,0,w,h);});
   const cam=new THREE.PerspectiveCamera(42,1,.1,100);
   scena.add(new THREE.HemisphereLight(0xfff4dc,0x4a4a6a,1.7));
   const sole=new THREE.DirectionalLight(0xffedc8,1.7);sole.position.set(5,11,6);sole.castShadow=true;
@@ -90,9 +69,9 @@ export function creaScena(contenitore,alClick){
   function mesh(geo,m,p,parent=scena){const o=new THREE.Mesh(geo,m);o.position.copy(p);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
 
   /* legno del tavolo */
-  mesh(new THREE.BoxGeometry(12.7,.4,12.7),std(0x5a3418),V(0,-.31,0));
-  const piano=mesh(new THREE.PlaneGeometry(9,9),std(0xffffff,{map:centro()}),V(0,.02,0));
-  piano.rotation.x=-Math.PI/2;piano.castShadow=false;
+  mesh(new THREE.BoxGeometry(12.7,.4,12.7),std(0x9b4a12),V(0,-.31,0));
+  const mappa=creaMappa();scena.add(mappa.g);
+  mesh(new THREE.BoxGeometry(9,.1,9),std(0x1fb6ff),V(0,-.06,0));
 
   /* caselle */
   const caselle=C.map((c,i)=>{
@@ -103,27 +82,17 @@ export function creaScena(contenitore,alClick){
     m.rotation.y=angolo(lato(i));m.userData.i=i;m.castShadow=false;return m;
   });
 
-  /* arredo del paese */
-  function albero(x,z,s=1){
-    mesh(new THREE.CylinderGeometry(.06*s,.09*s,.35*s,8),std(0x6b4a2b),V(x,.18*s,z));
-    mesh(new THREE.IcosahedronGeometry(.28*s,0),std(0x6f8a3c,{flatShading:true}),V(x,.52*s,z));
-  }
-  function casetta(x,z,w,h,c){
-    w*=.65;h*=.6;z+=.25;
-    mesh(new THREE.BoxGeometry(w,h,w),std(c),V(x,h/2,z));
-    mesh(new THREE.ConeGeometry(w*.8,w*.45,4),std(0xb9532f),V(x,h+w*.22,z)).rotation.y=Math.PI/4;
-  }
-  casetta(-2.6,-3.1,.8,.6,0xf1dfb6);casetta(-1.7,-3.4,.6,.8,0xe8c58f);casetta(2.1,-3.2,.7,.55,0xf6ead0);
-  casetta(3,-2.8,.55,.5,0xd99f74);
-  /* campanile */
-  mesh(new THREE.BoxGeometry(.36,1,.36),std(0xf1dfb6),V(.2,.5,-3));
-  mesh(new THREE.ConeGeometry(.3,.36,4),std(0x23479b),V(.2,1.18,-3)).rotation.y=Math.PI/4;
-  mesh(new THREE.CircleGeometry(.1,20),std(0xfffaf0),V(.2,.8,-2.81));
-  for(const [x,z,s] of [[-3.8,-2,1],[3.8,-1.6,.9],[-3.7,.2,.8],[3.7,3.6,1],[-3.6,3.5,1.1],[1.2,-3.8,.8],[-.8,-3.8,.7],[3.9,1.2,.7]]) albero(x,z,s*.7);
+  C.forEach((c,i)=>{
+    const m=modello(c);if(!m) return;
+    const ang=i%10===0;
+    m.position.copy(punto(i,i===10?.2:0,i===10?-.2:ang?-.2:-.08,.06));m.rotation.y=angolo(lato(i));
+    if(!ang) m.scale.setScalar(.92);
+    scena.add(m);
+  });
 
   /* mazzi di carte */
-  [['IMPREVISTI',0xd9714a,-2.6],['COSE DI PAESE',0xe9b94a,2.6]].forEach(([n,c,x])=>{
-    const m=mesh(new THREE.BoxGeometry(1.5,.18,.95),std(c),V(x,.11,-1.7));m.rotation.y=x<0?.2:-.2;
+  [['IMPREVISTI',0xff5a1f,-3.4],['COSE DI PAESE',0xffc400,3.4]].forEach(([n,c,x])=>{
+    const m=mesh(new THREE.BoxGeometry(1.5,.18,.95),std(c),V(x,.17,3));m.rotation.y=x<0?.2:-.2;
     const t=mesh(new THREE.PlaneGeometry(1.4,.85),std(0xffffff,{map:tela(420,256,q=>{q.fillStyle='#fffaf0';q.fillRect(0,0,420,256);scrivi(q,n,210,80,390,58);})}),V(0,.095,0),m);
     t.rotation.x=-Math.PI/2;
   });
@@ -254,7 +223,7 @@ export function creaScena(contenitore,alClick){
   function aggiornaExtra(stato){
     const chiave=JSON.stringify([stato.props,stato.players.map(p=>p.color)]);
     if(chiave===chiaveExtra) return;chiaveExtra=chiave;
-    extra.clear();
+    extra.clear();mappa.evidenzia(stato.props,stato.players);
     for(const [k,pr] of Object.entries(stato.props)){
       const i=+k,a=angolo(lato(i)),col=stato.players.find(p=>p.id===pr.owner)?.color||'#000';
       const t=mesh(new THREE.BoxGeometry(.9,.07,.14),std(col),punto(i,0,.87,.02),extra);t.rotation.y=a;

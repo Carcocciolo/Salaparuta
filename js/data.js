@@ -6,7 +6,7 @@ export const SEGRETO=['gatto','cane','pinguino','trattore'];
 export const MAX_CASE=32, MAX_ALBERGHI=12, PERSI_IN_PIAZZA=20;
 export const NOMI_BOT=['Turi','Ciccio','Peppe','Nino','Rosalia','Saro','Totò','Mimmo','Pina','Vito'];
 export const COLORI=['#c0392b','#2471a3','#1e8449','#8e44ad','#d35400','#00838f','#6d4c41','#ad1457'];
-export const GRUPPI=['#7a4b2a','#5fb3d4','#c2477f','#e07b24','#b8322a','#d9a900','#3c7a46','#26357a'];
+export const GRUPPI=['#a4501c','#00c2ff','#ff2e93','#ff8a00','#ff1f1f','#ffd600','#00c24a','#1b3bff'];
 export const COSTO_CASA=[50,50,100,100,150,150,200,200];
 const S=(n,g,p,r)=>({t:'strada',n,g,p,r});
 const St=n=>({t:'siepe',n,p:200});
@@ -19,7 +19,7 @@ export const C=[
  St('Prima Siepe'),
  S('Via Lombardia',1,100,[6,30,90,270,400,550]), X('imprevisto','Imprevisti'),
  S('Via Sardegna',1,100,[6,30,90,270,400,550]), S('Via Calabria',1,120,[8,40,100,300,450,600]),
- X('visita','Prigione / Solo visita'),
+ X('visita','Prigione'),
  S('Via Dante Alighieri',2,140,[10,50,150,450,625,750]), So('Loft Central Bar'),
  S('Via Giovanni Pascoli',2,140,[10,50,150,450,625,750]), S('Via Giacomo Leopardi',2,160,[12,60,180,500,700,900]),
  St('Seconda Siepe'),
