@@ -1,0 +1,375 @@
+/* Menu, interfaccia di gioco e collegamento fra regole, scena 3D, rete e bot. */
+import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js';
+import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js';
+import {mossaBot} from './bot.js';
+import {creaScena} from './scene.js';
+import {miniature} from './pawns.js';
+import {ospita,entra,codiceNuovo} from './net.js';
+
+const $=q=>document.querySelector(q);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const leggi=(st,k)=>{try{return JSON.parse(window[st].getItem(k))}catch(e){return null}};
+const salva=(st,k,v)=>{try{window[st].setItem(k,JSON.stringify(v))}catch(e){}};
+const togli=(st,k)=>{try{window[st].removeItem(k)}catch(e){}};
+
+let mioId=leggi('sessionStorage','sp2-id');
+if(!mioId){mioId=Math.random().toString(36).slice(2,11);salva('sessionStorage','sp2-id',mioId);}
+let stato=null,modo=null,server=null,client=null,scena=null;
+let visto=null,occupato=false,inAttesa=false,timerBot=null,velocita=1;
+let mostrati={}; // soldi visibili durante le animazioni
+
+function avviso(t){$('#avviso').hidden=!t;$('#avviso').textContent=t||'';}
+
+/* ---------- menu ---------- */
+const COLORE_MENU='#b9532f';
+const foto=miniature([...PEDINE,'dado'],COLORE_MENU);
+let scelta=PEDINE[0],sequenza=[],sbloccato=!!leggi('localStorage','sp2-dado');
+const figura=t=>foto[t]?`<img src="${foto[t]}" alt="">`:'';
+function disegnaPedine(nuova){
+  $('#pedine').innerHTML=[...PEDINE,...(sbloccato?['dado']:[])].map(t=>
+    `<button type="button" data-pedina="${t}" class="${t===scelta?'sel':''} ${t===nuova?'nuova':''}">${figura(t)}${NOMI_PEDINE[t]}</button>`).join('');
+}
+$('#pedine').onclick=e=>{
+  const b=e.target.closest('[data-pedina]');if(!b) return;
+  scelta=b.dataset.pedina;
+  sequenza=[...sequenza,scelta].slice(-SEGRETO.length);
+  let nuova='';
+  if(!sbloccato&&sequenza.join()===SEGRETO.join()){
+    sbloccato=true;scelta=nuova='dado';salva('localStorage','sp2-dado',true);
+    avviso('🎲 È comparsa la pedina segreta!');setTimeout(()=>avviso(''),2500);
+  }
+  disegnaPedine(nuova);
+};
+disegnaPedine();
+document.querySelectorAll('[data-scheda]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-scheda]').forEach(x=>x.classList.toggle('attiva',x===b));
+  document.querySelectorAll('[data-pannello]').forEach(x=>x.hidden=x.dataset.pannello!==b.dataset.scheda);
+});
+$('#bot').oninput=e=>$('#nbot').textContent=e.target.value;
+function nome(){
+  const n=$('#nome').value.trim();
+  if(!n){avviso('Scrivi prima il tuo nome.');$('#nome').focus();}
+  return n;
+}
+function aggiungiBot(){
+  const liberi=NOMI_BOT.filter(n=>!stato.players.some(p=>p.name.toLowerCase()===n.toLowerCase()));
+  const pedine=PEDINE.filter(t=>!stato.players.some(p=>p.pawn===t));
+  aggiungi(stato,'bot-'+Math.random().toString(36).slice(2,7),liberi[Math.floor(Math.random()*liberi.length)],
+    pedine[Math.floor(Math.random()*pedine.length)]||PEDINE[0],true);
+}
+
+$('#gioca').onclick=()=>{
+  const n=nome();if(!n) return;
+  modo='solo';stato=nuovaPartita('SOLO');
+  aggiungi(stato,mioId,n,scelta);
+  for(let k=0;k<+$('#bot').value;k++) aggiungiBot();
+  azione(stato,mioId,{a:'inizia'},true);
+  avviso('');cambiato();
+};
+function avviaStanza(){
+  modo='host';
+  server=ospita(stato,{cambiato,avviso});
+  disegna();
+}
+$('#crea').onclick=()=>{
+  const n=nome();if(!n||modo) return;
+  if(!window.Peer) return avviso('Libreria di rete non caricata.');
+  stato=nuovaPartita(codiceNuovo());aggiungi(stato,mioId,n,scelta);avviaStanza();
+};
+function collegati(code,io){
+  modo='ospite';client?.chiudi();
+  client=entra(code,io,{
+    benvenuto:id=>{mioId=id;salva('sessionStorage','sp2-id',id);salva('sessionStorage','sp2-sessione',{code,io:{...io,id}});},
+    stato:s=>{stato=s;disegna();},
+    avviso
+  });
+}
+$('#entra').onclick=()=>{
+  const n=nome(),code=$('#codice').value.trim().toUpperCase();if(!n) return;
+  if(code.length!==5) return avviso('Il codice ha 5 caratteri.');
+  if(!window.Peer) return avviso('Libreria di rete non caricata.');
+  collegati(code,{id:mioId,name:n,pawn:scelta});
+};
+$('#piubot').onclick=()=>{if(stato.players.length<8){aggiungiBot();cambiato();}};
+$('#inizia').onclick=()=>invia({a:'inizia'});
+$('#copia').onclick=()=>{
+  const link=location.origin+location.pathname+'?stanza='+stato.code;
+  (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>$('#copia').textContent='Link copiato!').catch(()=>prompt('Copia il link:',link));
+};
+$('#menu').onclick=()=>{
+  const testo=modo==='host'?'Uscire? Potrai riprendere la stanza dalla schermata iniziale.':modo==='solo'?'Uscire? La partita resta salvata.':'Uscire dalla partita?';
+  if(!confirm(testo)) return;
+  togli('sessionStorage','sp2-sessione');location.href=location.pathname;
+};
+
+/* ---------- mosse ---------- */
+function invia(m){
+  if(modo==='ospite') client.invia(m);
+  else {azione(stato,mioId,m,true);cambiato();}
+}
+function cambiato(){
+  if(stato.phase!=='end') salva('localStorage','sp2-'+modo,{stato,mioId,quando:Date.now()});
+  else togli('localStorage','sp2-'+modo);
+  server?.diffondi();
+  disegna();
+}
+/* i bot giocano solo sul dispositivo che tiene la partita, dopo le animazioni */
+function programmaBot(){
+  clearTimeout(timerBot);
+  if(modo==='ospite'||!stato||occupato) return;
+  const x=mossaBot(stato);if(!x) return;
+  const attesa=(stato.auction?600:x.m.a==='tira'||x.m.a==='fine'?800:550)/velocita;
+  timerBot=setTimeout(()=>{
+    if(occupato) return;
+    const y=mossaBot(stato);if(!y) return;
+    azione(stato,y.id,y.m,false);cambiato();
+  },attesa);
+}
+
+/* ---------- disegno ---------- */
+function disegna(){
+  if(!stato) return;
+  const inLobby=stato.phase==='lobby';
+  $('#home').hidden=true;$('#lobby').hidden=!inLobby;$('#gioco').hidden=inLobby;
+  if(inLobby){
+    $('#lcodice').textContent=stato.code;
+    $('#lgiocatori').innerHTML=stato.players.map(riga).join('');
+    $('#inizia').hidden=$('#piubot').hidden=modo!=='host';
+    $('#inizia').disabled=stato.players.length<2;$('#piubot').disabled=stato.players.length>=8;
+    $('#attesa').hidden=modo==='host';
+    return;
+  }
+  if(!scena){
+    try{
+      scena=creaScena($('#scena'),i=>scheda(i));
+      scena.onLibera(()=>segnaCamera(''));
+      scena.velocita(velocita);
+    }catch(e){console.error(e);avviso('Il tuo browser non riesce ad avviare la grafica 3D (WebGL).');return;}
+  }
+  anima();
+}
+async function anima(){
+  if(occupato){inAttesa=true;return;}
+  occupato=true;clearTimeout(timerBot);
+  try{
+    do{
+      inAttesa=false;
+      const s=stato;
+      if(visto===null){ // prima volta o rientro: niente animazioni arretrate
+        visto=s.ev.some(e=>e.t==='muovi'||e.t==='dadi')?s.seq:0;
+        mostrati=Object.fromEntries(s.players.map(p=>[p.id,p.money]));
+        if(visto===0) scena.sincronizza({...s,dice:[3,4]});
+        else scena.sincronizza(s);
+        scena.panoramica();
+      }
+      const nuovi=s.ev.filter(e=>e.n>visto);visto=s.seq;
+      if(nuovi.length){
+        $('#barra').innerHTML='';
+        pannelloGiocatori();
+        for(const e of nuovi) await evento(e,s);
+        $('#fumetto').hidden=true;
+      }
+    }while(inAttesa);
+    mostrati=Object.fromEntries(stato.players.map(p=>[p.id,p.money]));
+    scena.sincronizza(stato);
+    if(stato.phase==='play'){
+      const t=diTurno(stato);scena.turno(t.id);
+      if(stato.step==='buy'||stato.step==='auction') scena.suCasella(t.pos,6);
+    }
+  } finally{occupato=false;}
+  pannelloGiocatori();barra();proprieta();finestre();programmaBot();
+}
+function fumetto(titolo,testo,ms){
+  const f=$('#fumetto');f.hidden=true;void f.offsetWidth;
+  f.innerHTML=`<small>${esc(titolo)}</small>${esc(testo)}`;f.hidden=false;
+  return scena.pausa(ms).then(()=>f.hidden=true);
+}
+const dice=t=>$('#barra').innerHTML=`<div><b>${esc(t)}</b></div>`;
+async function evento(e,s){
+  const p=byId(s,e.who)||{name:''};
+  switch(e.t){
+    case 'turno': break;
+    case 'dadi':
+      scena.turno(e.who);scena.suDadi();dice(p.name+' tira i dadi…');
+      await scena.lancia(e.d);
+      dice(`${p.name}: ${e.d[0]} + ${e.d[1]} = ${e.d[0]+e.d[1]}${e.d[0]===e.d[1]?' · doppio!':''}`);
+      await scena.pausa(650);break;
+    case 'muovi':
+      dice(p.name+' va verso '+C[e.a].n);await scena.cammina(e.who,e.da,e.a,e.passo);
+      dice(p.name+' è in '+C[e.a].n);await scena.pausa(500);break;
+    case 'arresto':
+      dice(p.name+' va in prigione!');await scena.arresta(e.who);await scena.pausa(400);break;
+    case 'carta':
+      await fumetto(e.tipo==='paese'?'Cose di Paese':'Imprevisti',e.testo,2400);break;
+    case 'soldi': soldiVolanti(e.who,e.q);await scena.pausa(250);break;
+    case 'compra':
+      scena.suCasella(e.i,5);scena.sincronizza(s);
+      await fumetto('Venduto!',p.name+' compra '+C[e.i].n,1100);break;
+    case 'casa': scena.suCasella(e.i,4.6);await scena.pausa(250);scena.sincronizza(s);await scena.pausa(600);break;
+    case 'persi':
+      scena.suCasella(20,4.8);scena.mostraSoldi(e.q);
+      await fumetto('Piazza Mercato',`${p.name} si è perso ${e.q} € camminando per la piazza!`,1900);break;
+    case 'trovati':
+      scena.suCasella(20,4.8);
+      await fumetto('Che fortuna!',`${p.name} trova ${e.q} € per terra e se li intasca.`,1900);scena.mostraSoldi(0);break;
+    case 'fallito': await fumetto('Fallimento',p.name+' lascia il paese in bancarotta.',1800);break;
+    case 'vittoria': scena.panoramica();await fumetto('Fine partita',p.name+' è il padrone di Salaparuta! 🏆',3200);break;
+  }
+}
+function soldiVolanti(id,q){
+  mostrati[id]=(mostrati[id]??0)+q;
+  const r=document.querySelector(`#giocatori [data-g="${CSS.escape(id)}"] .soldi`);if(!r) return;
+  r.textContent=mostrati[id]+' €';
+  const b=r.getBoundingClientRect(),v=document.createElement('div');
+  v.className='volo';v.textContent=(q>0?'+':'')+q+' €';v.style.color=q>0?'#1d7a3a':'#b3261e';
+  v.style.left=b.right+8+'px';v.style.top=b.top+'px';document.body.append(v);setTimeout(()=>v.remove(),1400);
+}
+function riga(p){
+  const turno=stato.phase==='play'&&diTurno(stato)?.id===p.id;
+  return `<div class="giocatore ${turno?'turno':''} ${p.out?'out':''}" data-g="${esc(p.id)}" style="border-left-color:${p.color}">
+    ${figura(p.pawn)}<b>${esc(p.name)}${p.bot?' 🤖':''}${p.online?'':' 💤'}</b>
+    ${stato.phase==='lobby'?'':`<span class="soldi">${p.out?'fallito':(mostrati[p.id]??p.money)+' €'}</span>`}
+    ${modo==='host'&&!p.online&&!p.out?`<button data-rimuovi="${esc(p.id)}">Togli</button>`:''}</div>`;
+}
+function pannelloGiocatori(){$('#giocatori').innerHTML=stato.players.map(riga).join('');}
+const btn=(a,t,extra='',primo=true)=>`<button class="${primo?'primo':''}" data-a="${a}" ${extra}>${t}</button>`;
+function barra(){
+  const s=stato,me=byId(s,mioId);if(!me) return;
+  let testo='',az='';
+  if(s.phase==='order'){
+    testo='<b>Chi fa il numero più alto inizia.</b><br>'+s.pending.map(id=>esc(byId(s,id).name)+': '+(s.rolls[id]||'…')).join(' · ');
+    if(s.pending.includes(mioId)&&!s.rolls[mioId]) az=btn('tira','🎲 Tira i dadi');
+  } else if(s.phase==='end'){
+    testo='🏆 <b>'+esc(vivi(s)[0]?.name||'')+'</b> è il padrone di Salaparuta!';az=btn('esci','Nuova partita');
+  } else {
+    const t=diTurno(s),mio=t.id===mioId,debito=inDebito(s);
+    testo=mio?'<b>Tocca a te</b>':'Tocca a <b>'+esc(t.name)+'</b>';
+    if(me.out) testo+=' · sei fuori, ora guardi.';
+    else if(me.money<0){testo+=`<br><b>Sei in rosso di ${-me.money} €.</b> Apri Proprietà e vendi o ipoteca.`;az=btn('fallisci','Dichiara fallimento');}
+    else if(debito) testo+='<br>Aspettiamo che '+esc(debito.name)+' saldi il debito.';
+    if(s.auction){
+      const a=s.auction,dentro=a.active.includes(mioId)&&a.lead!==mioId;
+      testo+=`<br>Asta per <b>${esc(C[a.i].n)}</b>: ${a.bid} €${a.lead?' ('+esc(byId(s,a.lead).name)+')':''}`;
+      if(dentro) az+=[1,10,50].map(v=>btn('offri','+'+v+' €',`data-v="${v}" ${a.bid+v>me.money?'disabled':''}`)).join('')+btn('lascia','Lascio','',false);
+    } else if(mio&&!debito){
+      if(s.step==='roll'){
+        az=btn('tira',me.inJail?'🎲 Tenta il doppio':'🎲 Tira i dadi');
+        if(me.inJail) az+=btn('cauzione','Paga 50 €',me.money<50?'disabled':'',false)+(me.cards?btn('carta','Usa la carta','',false):'');
+      } else if(s.step==='buy'){
+        const c=C[me.pos];testo+=`<br><b>${esc(c.n)}</b> è libera.`;
+        az=btn('compra','Compra per '+c.p+' €',me.money<c.p?'disabled':'')+btn('asta',"Manda all'asta",'',false)+`<button data-casella="${me.pos}">Scheda</button>`;
+      } else az=btn('fine','Passa il turno');
+    }
+    testo+=`<br><small>${esc(s.log.find(r=>!r.startsWith('Tocca a'))||'')}</small>`;
+  }
+  $('#barra').innerHTML=`<div>${testo}</div>${az?`<div class="azioni">${az}</div>`:''}`;
+}
+function proprieta(){
+  const me=byId(stato,mioId);if(!me) return;
+  const mie=Object.keys(stato.props).map(Number).filter(i=>stato.props[i].owner===mioId).sort((a,b)=>a-b);
+  $('#mie').innerHTML=mie.map(i=>{const c=C[i],pr=stato.props[i];
+    return `<div class="prop" data-casella="${i}" style="border-color:${c.t==='strada'?GRUPPI[c.g]:'#777'}"><span>${esc(c.n)}</span><span>${pr.mort?'ipotecata':pr.houses===5?'🏨':'🏠'.repeat(pr.houses)}</span></div>`;}).join('')||'<small>Ancora niente.</small>';
+  $('#scambia').disabled=!!stato.trade||!!stato.auction||me.out||stato.phase!=='play';
+  const r=edifici(stato);
+  $('#scorte').textContent=`Disponibili in paese: ${r.case} case · ${r.alberghi} alberghi`;
+  if(me.money<0) $('#lato').classList.add('aperto');
+  $('#diario').innerHTML=stato.log.map(x=>`<div>${esc(x)}</div>`).join('');
+}
+
+/* ---------- finestre ---------- */
+let aperta=null;
+const finestra=$('#finestra');
+function apri(h,tipo,i){finestra.innerHTML=h;aperta={tipo,i};if(!finestra.open) finestra.showModal();}
+function chiudi(){aperta=null;if(finestra.open) finestra.close();}
+finestra.addEventListener('close',()=>{if(!finestra.open) aperta=null;});
+function scheda(i){
+  if(!stato) return;
+  const c=C[i],pr=stato.props[i];
+  let h=`<h2>${esc(c.n)}</h2>`;
+  if(c.t==='strada') h+=`<div style="height:12px;background:${GRUPPI[c.g]}"></div><table>`+['Affitto (doppio con tutto il colore)','1 casa','2 case','3 case','4 case','Albergo'].map((t,k)=>`<tr><td>${t}</td><td>${c.r[k]} €</td></tr>`).join('')+`<tr><td>Ogni casa o albergo costa</td><td>${COSTO_CASA[c.g]} €</td></tr></table>`;
+  else if(c.t==='siepe') h+='<p>Affitto con 1, 2, 3, 4 siepi: 25, 50, 100, 200 €.</p>';
+  else if(c.t==='locale') h+='<p>Affitto: 4 volte i dadi; 10 volte se uno ha sia il Loft sia Stamu.</p>';
+  else if(c.t==='tassa') h+=`<p>Paghi ${c.v} €.</p>`;
+  else if(c.t==='piazza') h+=`<p>Chi arriva perde ${PERSI_IN_PIAZZA} € sul tabellone. Il prossimo che arriva li trova e li intasca. ${stato.persi?'<b>Ora per terra ci sono '+stato.persi+' €.</b>':'Ora non c\'è niente per terra.'}</p>`;
+  if(c.p){
+    h+=`<p>Prezzo ${c.p} € · ipoteca ${c.p/2} € · ${pr?'di <b>'+esc(byId(stato,pr.owner).name)+'</b>'+(pr.mort?' (ipotecata)':''):'libera'}</p>`;
+    if(pr&&pr.owner===mioId&&stato.phase==='play'){
+      h+='<div class="azioni">';
+      if(c.t==='strada') h+=btn('costruisci','Costruisci',`data-i="${i}" ${puoCostruire(stato,mioId,i)&&!stato.auction?'':'disabled'}`)+btn('demolisci','Vendi edificio',`data-i="${i}" ${puoDemolire(stato,mioId,i)?'':'disabled'}`,false);
+      h+=pr.mort?btn('riscatta','Riscatta ('+Math.ceil(c.p*11/20)+' €)',`data-i="${i}"`,false):btn('ipoteca','Ipoteca',`data-i="${i}" ${senzaCase(stato,i)?'':'disabled'}`,false);
+      h+='</div>';
+    }
+  }
+  apri(h+'<p style="text-align:right"><button data-chiudi>Chiudi</button></p>','casella',i);
+}
+const opzioni=(id,n)=>Object.keys(stato.props).filter(i=>stato.props[i].owner===id&&senzaCase(stato,+i))
+  .map(i=>`<label><input type="checkbox" name="${n}" value="${i}"> ${esc(C[i].n)}</label>`).join('')||'<small>Nessuna proprietà scambiabile</small>';
+function formScambio(to){
+  const altri=vivi(stato).filter(p=>p.id!==mioId);if(!altri.length) return;
+  to=to||altri[0].id;
+  apri(`<h2>Proponi uno scambio</h2>
+  <select id="sa">${altri.map(p=>`<option value="${esc(p.id)}" ${p.id===to?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+  <h3>Tu dai</h3><div class="elenco">${opzioni(mioId,'do')}</div>€ <input id="sdo" type="number" min="0" value="0">
+  <h3>Tu ricevi</h3><div class="elenco">${opzioni(to,'ricevo')}</div>€ <input id="sric" type="number" min="0" value="0">
+  <p><button class="primo" id="sinvia">Invia proposta</button> <button data-chiudi>Annulla</button></p>`,'form');
+  $('#sa').onchange=e=>formScambio(e.target.value);
+  $('#sinvia').onclick=()=>{
+    const sel=n=>[...finestra.querySelectorAll(`input[name=${n}]:checked`)].map(x=>+x.value);
+    const m={a:'proponi',to:$('#sa').value,give:sel('do'),get:sel('ricevo'),moneyGive:Math.floor(+$('#sdo').value||0),moneyGet:Math.floor(+$('#sric').value||0)};
+    chiudi();invia(m);
+  };
+}
+function finestre(){
+  const t=stato.trade;
+  if(t&&(t.to===mioId||t.from===mioId)){
+    const lista=(l,e)=>[...l.map(i=>C[i].n),...(e?[e+' €']:[])].map(esc).join(', ')||'niente';
+    const sonoIo=t.from===mioId,altro=byId(stato,sonoIo?t.to:t.from);
+    apri(`<h2>${sonoIo?'In attesa di '+esc(altro.name):esc(altro.name)+' propone'}</h2>
+    <p><b>${sonoIo?'Dai':'Ricevi'}:</b> ${lista(t.give,t.moneyGive)}</p><p><b>${sonoIo?'Ricevi':'Dai'}:</b> ${lista(t.get,t.moneyGet)}</p>
+    <div class="azioni">${sonoIo?btn('rispondi','Ritira'):btn('rispondi','Accetto','data-ok="1"')+btn('rispondi','Rifiuto','',false)}</div>`,'scambio');
+  } else if(aperta?.tipo==='scambio') chiudi();
+  else if(aperta?.tipo==='casella') scheda(aperta.i);
+}
+
+/* ---------- comandi ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');
+  if(b){
+    if(b.dataset.a==='esci'){togli('sessionStorage','sp2-sessione');location.href=location.pathname;return;}
+    const m={a:b.dataset.a};
+    if(b.dataset.i!==undefined) m.i=+b.dataset.i;
+    if(b.dataset.v) m.v=+b.dataset.v;
+    if(m.a==='rispondi') m.ok=!!b.dataset.ok;
+    if(m.a==='fallisci'&&!confirm('Sicuro di voler dichiarare fallimento?')) return;
+    if(m.a==='costruisci'||m.a==='demolisci') chiudi();
+    invia(m);return;
+  }
+  const r=e.target.closest('[data-rimuovi]');
+  if(r){if(confirm('Togliere questo giocatore dalla partita?')) invia({a:'rimuovi',id:r.dataset.rimuovi});return;}
+  if(e.target.closest('[data-chiudi]')){chiudi();return;}
+  const c=e.target.closest('[data-casella]');
+  if(c) scheda(+c.dataset.casella);
+});
+function segnaCamera(m){document.querySelectorAll('[data-cam]').forEach(x=>x.classList.toggle('attiva',x.dataset.cam===m));}
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{scena?.impostaModo(b.dataset.cam);segnaCamera(b.dataset.cam);});
+$('#veloce').onclick=()=>{velocita=velocita===1?2:velocita===2?4:1;scena?.velocita(velocita);$('#veloce').textContent='⏩ '+velocita+'×';};
+$('#apri-lato').onclick=()=>$('#lato').classList.toggle('aperto');
+$('#chiudi-lato').onclick=()=>$('#lato').classList.remove('aperto');
+$('#scambia').onclick=()=>formScambio();
+
+/* ---------- ripresa ---------- */
+$('#codice').value=(new URLSearchParams(location.search).get('stanza')||'').toUpperCase().slice(0,5);
+if($('#codice').value) $('[data-scheda=amici]').click();
+const sess=leggi('sessionStorage','sp2-sessione');
+if(sess&&window.Peer){$('#nome').value=sess.io.name;collegati(sess.code,sess.io);}
+const salvate=['solo','host'].map(m=>({m,d:leggi('localStorage','sp2-'+m)})).filter(x=>x.d&&Date.now()-x.d.quando<7*864e5).sort((a,b)=>b.d.quando-a.d.quando);
+if(salvate.length){
+  const {m,d}=salvate[0],b=$('#riprendi');
+  b.hidden=false;b.textContent=m==='solo'?'Riprendi la partita con i bot':'Riprendi la tua stanza '+d.stato.code;
+  b.onclick=()=>{
+    if(modo) return;
+    stato=d.stato;mioId=d.mioId;salva('sessionStorage','sp2-id',mioId);
+    if(m==='solo'){modo='solo';disegna();}
+    else {stato.players.forEach(p=>p.online=p.bot||p.id===mioId);avviaStanza();}
+  };
+}
