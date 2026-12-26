@@ -20,3 +20,16 @@ Aprire index.html con un doppio clic non funziona: serve un server (GitHub Pages
 | js/net.js | stanze online |
 | js/main.js | menu e interfaccia |
 | lib/ | three.js 0.170.0 e PeerJS 1.5.4 (licenza MIT) |
+
+
+## Mappa geografica
+
+La schermata di gioco usa una mappa interattiva reale di Salaparuta tramite Leaflet e
+OpenStreetMap: puoi spostarti, ingrandire e ridurre la mappa. Le caselle e le pedine
+sono riportate come marcatori geografici; le proprietà acquistate assumono il colore
+del giocatore proprietario.
+
+La cartografia è © OpenStreetMap contributors (ODbL). La mappa richiede una connessione
+Internet per caricare le tessere cartografiche. Le coordinate delle vie già verificate
+sono mantenute nel file `js/scene.js`; alcune posizioni ereditate dalla versione
+precedente sono indicative e possono essere perfezionate.
