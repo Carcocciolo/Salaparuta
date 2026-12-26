@@ -1,4 +1,4 @@
-/* Tavolo 3D, telecamera e animazioni. */
+/* Tavolo 3D, mappa OpenStreetMap di Salaparuta, telecamera e animazioni. */
 import * as THREE from '../lib/three.module.min.js';
 import {C,GRUPPI} from './data.js';
 import {creaPedina} from './pawns.js';
@@ -40,10 +40,17 @@ function facciaCasella(c,angolare){
   const W=angolare?410:256,H=410;
   return tela(W,H,x=>{
     x.fillStyle=FONDI[c.t]||'#fbf5e6';x.fillRect(0,0,W,H);
+    /* sottile cornice interna */
+    x.strokeStyle='#1f244022';x.lineWidth=3;x.strokeRect(12,12,W-24,H-24);
     x.strokeStyle='#1f2440';x.lineWidth=6;x.strokeRect(3,3,W-6,H-6);
     let y=24;
     if(c.t==='strada'){
-      x.fillStyle=GRUPPI[c.g];x.fillRect(6,6,W-12,92);x.fillStyle='#1f2440';x.fillRect(6,98,W-12,5);
+      x.fillStyle=GRUPPI[c.g];x.fillRect(6,6,W-12,92);
+      /* riflesso lucido sulla fascia colore */
+      const lg=x.createLinearGradient(0,6,0,98);
+      lg.addColorStop(0,'#ffffff44');lg.addColorStop(1,'#00000022');
+      x.fillStyle=lg;x.fillRect(6,6,W-12,92);
+      x.fillStyle='#1f2440';x.fillRect(6,98,W-12,5);
       y=124;
       y=scrivi(x,c.n,W/2,y,W-26,44);
     } else {
@@ -56,77 +63,215 @@ function facciaCasella(c,angolare){
   });
 }
 
-function centro(){
-  return tela(2048,2048,(x,W)=>{
+/* Mappa reale di Salaparuta (TP) tramite OpenStreetMap al centro del tabellone */
+function lon2tile(lon,z){return (lon+180)/360*Math.pow(2,z);}
+function lat2tile(lat,z){return (1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*Math.pow(2,z);}
+
+function disegnaCorniceCentro(x,W,hasOsm){
+  /* cornice maiolica siciliana */
+  if(!hasOsm){
     const g=x.createRadialGradient(W/2,W/2,100,W/2,W/2,W*.75);
     g.addColorStop(0,'#f3e6bd');g.addColorStop(1,'#cdbb7c');x.fillStyle=g;x.fillRect(0,0,W,W);
-    /* piastrelle in stile maiolica */
     x.strokeStyle='#23479b22';x.lineWidth=5;
     for(let i=0;i<=8;i++) for(let j=0;j<=8;j++){x.beginPath();x.arc(i*256,j*256,128,0,7);x.stroke();}
-    x.strokeStyle='#23479b';x.lineWidth=26;x.strokeRect(40,40,W-80,W-80);
-    x.strokeStyle='#f2c53d';x.lineWidth=12;x.strokeRect(66,66,W-132,W-132);
-    x.save();x.translate(W/2,W*.47);x.rotate(-.13);x.textAlign='center';x.textBaseline='middle';
-    x.font='italic 700 230px Georgia,serif';x.lineWidth=22;x.strokeStyle='#fffaf0';
-    x.strokeText('SALASPERDUTA',0,0,W-260);x.fillStyle='#b9532f';x.fillText('SALASPERDUTA',0,0,W-260);
-    x.font='600 62px Georgia,serif';x.fillStyle='#1f2440';x.fillText('· il gioco di Salaparuta ·',0,170);
+  } else {
+    /* leggero velo pergamena caldo per integrare la mappa col legno e le caselle */
+    x.fillStyle='rgba(243,230,189,0.20)';
+    x.fillRect(0,0,W,W);
+  }
+  /* vignettatura leggera sui bordi */
+  const vg=x.createRadialGradient(W/2,W/2,W*0.30,W/2,W/2,W*0.66);
+  vg.addColorStop(0,'rgba(0,0,0,0)');
+  vg.addColorStop(1,'rgba(31,36,64,0.34)');
+  x.fillStyle=vg;x.fillRect(0,0,W,W);
+
+  x.strokeStyle='#23479b';x.lineWidth=34;x.strokeRect(34,34,W-68,W-68);
+  x.strokeStyle='#f2c53d';x.lineWidth=14;x.strokeRect(62,62,W-124,W-124);
+  x.strokeStyle='#b9532f';x.lineWidth=6;x.strokeRect(82,82,W-164,W-164);
+
+  /* rosa dei venti */
+  x.save();x.translate(W-210,W-210);
+  x.fillStyle='rgba(255,250,240,0.88)';
+  x.beginPath();x.arc(0,0,84,0,Math.PI*2);x.fill();
+  x.strokeStyle='#1f2440';x.lineWidth=5;x.stroke();
+  for(let k=0;k<4;k++){
+    x.save();x.rotate(k*Math.PI/2);
+    x.fillStyle=k===0?'#b9532f':'#23479b';
+    x.beginPath();x.moveTo(0,-66);x.lineTo(16,0);x.lineTo(0,-10);x.closePath();x.fill();
+    x.fillStyle='#f2c53d';
+    x.beginPath();x.moveTo(0,-66);x.lineTo(-16,0);x.lineTo(0,-10);x.closePath();x.fill();
     x.restore();
-  });
+  }
+  x.font='bold 28px Georgia,serif';x.fillStyle='#1f2440';x.textAlign='center';x.textBaseline='middle';
+  x.fillText('N',0,-74);
+  x.restore();
+
+  /* etichetta principale */
+  x.save();x.translate(W/2,W*.48);x.rotate(-.11);x.textAlign='center';x.textBaseline='middle';
+  x.font='italic 700 200px Georgia,serif';x.lineWidth=26;x.strokeStyle='rgba(255,250,240,0.92)';
+  x.strokeText('SALASPERDUTA',0,0,W-300);
+  x.fillStyle='#b9532f';x.fillText('SALASPERDUTA',0,0,W-300);
+  x.font='700 58px Georgia,serif';x.lineWidth=14;x.strokeStyle='rgba(255,250,240,0.92)';
+  x.strokeText('· Salaparuta (TP) ·',0,152);
+  x.fillStyle='#1f2440';x.fillText('· Salaparuta (TP) ·',0,152);
+  x.restore();
+
+  if(hasOsm){
+    x.font='bold 26px sans-serif';x.textAlign='left';x.textBaseline='bottom';
+    x.fillStyle='rgba(255,250,240,0.85)';x.fillRect(96,W-140,470,40);
+    x.fillStyle='#1f2440';x.fillText('© OpenStreetMap contributors',108,W-108);
+  }
+}
+
+function centro(){
+  const W=2048;
+  const c=document.createElement('canvas');c.width=W;c.height=W;
+  const x=c.getContext('2d');
+  disegnaCorniceCentro(x,W,false);
+  const tex=new THREE.CanvasTexture(c);
+  tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=8;
+
+  /* Caricamento asincrono dei tasselli OpenStreetMap centrati su Salaparuta TP */
+  const lat=37.7568,lon=12.9718,zoom=16;
+  const txC=Math.floor(lon2tile(lon,zoom)),tyC=Math.floor(lat2tile(lat,zoom));
+  const grid=3; // 3x3 tiles -> 768x768 scalati su 2048x2048
+  const tileSize=W/grid;
+  const mapLayer=document.createElement('canvas');mapLayer.width=W;mapLayer.height=W;
+  const mx=mapLayer.getContext('2d');
+  let caricati=0;
+  for(let dx=-1;dx<=1;dx++){
+    for(let dy=-1;dy<=1;dy++){
+      const img=new Image();
+      img.crossOrigin='anonymous';
+      const gx=dx+1,gy=dy+1;
+      img.onload=()=>{
+        mx.drawImage(img,gx*tileSize,gy*tileSize,tileSize+1,tileSize+1);
+        caricati++;
+        if(caricati===1||caricati===grid*grid){
+          x.clearRect(0,0,W,W);
+          x.drawImage(mapLayer,0,0,W,W);
+          disegnaCorniceCentro(x,W,true);
+          tex.needsUpdate=true;
+        }
+      };
+      img.src=`https://tile.openstreetmap.org/${zoom}/${txC+dx}/${tyC+dy}.png`;
+    }
+  }
+  return tex;
 }
 
 export function creaScena(contenitore,alClick){
   const renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.06;
   contenitore.appendChild(renderer.domElement);
   const scena=new THREE.Scene();
-  scena.background=tela(16,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#12214f');g.addColorStop(1,'#3b66c4');x.fillStyle=g;x.fillRect(0,0,w,h);});
+  scena.background=tela(16,512,(x,w,h)=>{
+    const g=x.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,'#0f1d45');g.addColorStop(0.6,'#284b96');g.addColorStop(1,'#4c7bd9');
+    x.fillStyle=g;x.fillRect(0,0,w,h);
+  });
   const cam=new THREE.PerspectiveCamera(42,1,.1,100);
-  scena.add(new THREE.HemisphereLight(0xfff4dc,0x4a4a6a,1.7));
-  const sole=new THREE.DirectionalLight(0xffedc8,1.7);sole.position.set(5,11,6);sole.castShadow=true;
+  scena.add(new THREE.HemisphereLight(0xfff4dc,0x4a4a6a,1.65));
+  const sole=new THREE.DirectionalLight(0xffedc8,1.85);sole.position.set(5,12,6);sole.castShadow=true;
   sole.shadow.mapSize.set(2048,2048);Object.assign(sole.shadow.camera,{left:-9,right:9,top:9,bottom:-9});
   sole.shadow.bias=-.0005;scena.add(sole);
 
   const std=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.7,...o});
   function mesh(geo,m,p,parent=scena){const o=new THREE.Mesh(geo,m);o.position.copy(p);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
 
-  /* legno del tavolo */
-  mesh(new THREE.BoxGeometry(12.7,.4,12.7),std(0x5a3418),V(0,-.31,0));
-  const piano=mesh(new THREE.PlaneGeometry(9,9),std(0xffffff,{map:centro()}),V(0,.02,0));
+  /* legno del tavolo con cornice dorata */
+  mesh(new THREE.BoxGeometry(12.9,.42,12.9),std(0x4b2a12,{roughness:.55}),V(0,-.32,0));
+  mesh(new THREE.BoxGeometry(12.55,.04,12.55),std(0xc89d3c,{metalness:.35,roughness:.38}),V(0,-.10,0));
+  const piano=mesh(new THREE.PlaneGeometry(9,9),std(0xffffff,{map:centro(),roughness:.88}),V(0,.02,0));
   piano.rotation.x=-Math.PI/2;piano.castShadow=false;
 
   /* caselle */
   const caselle=C.map((c,i)=>{
     const ang=i%10===0,w=ang?1.6:1;
     const bordo=std(0xbfae86);
-    const sopra=std(0xffffff,{map:facciaCasella(c,ang),roughness:.85});
+    const sopra=std(0xffffff,{map:facciaCasella(c,ang),roughness:.82});
     const m=mesh(new THREE.BoxGeometry(w-.03,.12,1.57),[bordo,bordo,sopra,bordo,bordo,bordo],punto(i,0,0,0));
     m.rotation.y=angolo(lato(i));m.userData.i=i;m.castShadow=false;return m;
   });
 
-  /* arredo del paese */
+  /* arredo 3D del paese */
   function albero(x,z,s=1){
-    mesh(new THREE.CylinderGeometry(.06*s,.09*s,.35*s,8),std(0x6b4a2b),V(x,.18*s,z));
-    mesh(new THREE.IcosahedronGeometry(.28*s,0),std(0x6f8a3c,{flatShading:true}),V(x,.52*s,z));
+    mesh(new THREE.CylinderGeometry(.055*s,.085*s,.38*s,8),std(0x6b4a2b),V(x,.19*s,z));
+    mesh(new THREE.IcosahedronGeometry(.26*s,1),std(0x5d7a32,{flatShading:true}),V(x,.50*s,z));
+    mesh(new THREE.IcosahedronGeometry(.18*s,1),std(0x769641,{flatShading:true}),V(x+.08*s,.64*s,z-.06*s));
   }
   function casetta(x,z,w,h,c){
-    w*=.65;h*=.6;z+=.25;
-    mesh(new THREE.BoxGeometry(w,h,w),std(c),V(x,h/2,z));
-    mesh(new THREE.ConeGeometry(w*.8,w*.45,4),std(0xb9532f),V(x,h+w*.22,z)).rotation.y=Math.PI/4;
+    w*=.68;h*=.62;z+=.25;
+    const g=new THREE.Group();g.position.set(x,0,z);scena.add(g);
+    mesh(new THREE.BoxGeometry(w,h,w),std(c),V(0,h/2,0),g);
+    const tetto=mesh(new THREE.ConeGeometry(w*.82,w*.48,4),std(0xb9532f),V(0,h+w*.24,0),g);
+    tetto.rotation.y=Math.PI/4;
+    /* finestre luminose */
+    const fin=std(0xffe599,{emissive:0xffb84d,emissiveIntensity:.55});
+    mesh(new THREE.BoxGeometry(w*.22,h*.28,.02),fin,V(-w*.2,h*.55,w/2+.01),g);
+    mesh(new THREE.BoxGeometry(w*.22,h*.28,.02),fin,V(w*.2,h*.55,w/2+.01),g);
+    /* portone */
+    mesh(new THREE.BoxGeometry(w*.24,h*.38,.02),std(0x5a3418),V(0,h*.19,w/2+.01),g);
   }
-  casetta(-2.6,-3.1,.8,.6,0xf1dfb6);casetta(-1.7,-3.4,.6,.8,0xe8c58f);casetta(2.1,-3.2,.7,.55,0xf6ead0);
-  casetta(3,-2.8,.55,.5,0xd99f74);
-  /* campanile */
-  mesh(new THREE.BoxGeometry(.36,1,.36),std(0xf1dfb6),V(.2,.5,-3));
-  mesh(new THREE.ConeGeometry(.3,.36,4),std(0x23479b),V(.2,1.18,-3)).rotation.y=Math.PI/4;
-  mesh(new THREE.CircleGeometry(.1,20),std(0xfffaf0),V(.2,.8,-2.81));
-  for(const [x,z,s] of [[-3.8,-2,1],[3.8,-1.6,.9],[-3.7,.2,.8],[3.7,3.6,1],[-3.6,3.5,1.1],[1.2,-3.8,.8],[-.8,-3.8,.7],[3.9,1.2,.7]]) albero(x,z,s*.7);
+  function lampione(x,z){
+    mesh(new THREE.CylinderGeometry(.022,.03,.65,8),std(0x2a2d34,{metalness:.6,roughness:.4}),V(x,.325,z));
+    mesh(new THREE.SphereGeometry(.075,12,10),std(0xfff1b5,{emissive:0xffd35c,emissiveIntensity:1.1}),V(x,.68,z));
+  }
 
-  /* mazzi di carte */
-  [['IMPREVISTI',0xd9714a,-2.6],['COSE DI PAESE',0xe9b94a,2.6]].forEach(([n,c,x])=>{
-    const m=mesh(new THREE.BoxGeometry(1.5,.18,.95),std(c),V(x,.11,-1.7));m.rotation.y=x<0?.2:-.2;
-    const t=mesh(new THREE.PlaneGeometry(1.4,.85),std(0xffffff,{map:tela(420,256,q=>{q.fillStyle='#fffaf0';q.fillRect(0,0,420,256);scrivi(q,n,210,80,390,58);})}),V(0,.095,0),m);
+  casetta(-2.65,-3.1,.82,.62,0xf1dfb6);
+  casetta(-1.68,-3.42,.62,.82,0xe8c58f);
+  casetta(2.12,-3.22,.72,.58,0xf6ead0);
+  casetta(3.05,-2.82,.58,.52,0xd99f74);
+
+  /* campanile con orologio e croce */
+  const camp=new THREE.Group();camp.position.set(.2,0,-3.05);scena.add(camp);
+  mesh(new THREE.BoxGeometry(.42,.18,.42),std(0xd9cab0),V(0,.09,0),camp);
+  mesh(new THREE.BoxGeometry(.36,1.08,.36),std(0xf1dfb6),V(0,.68,0),camp);
+  const cusp=mesh(new THREE.ConeGeometry(.31,.42,4),std(0x23479b),V(0,1.42,0),camp);
+  cusp.rotation.y=Math.PI/4;
+  mesh(new THREE.BoxGeometry(.035,.18,.035),std(0xf2c53d,{metalness:.6,roughness:.3}),V(0,1.68,0),camp);
+  mesh(new THREE.BoxGeometry(.12,.035,.035),std(0xf2c53d,{metalness:.6,roughness:.3}),V(0,1.72,0),camp);
+  mesh(new THREE.CircleGeometry(.105,24),std(0xfffaf0),V(0,.95,.185),camp);
+  mesh(new THREE.BoxGeometry(.015,.07,.01),std(0x1f2440),V(0,.975,.192),camp);
+  mesh(new THREE.BoxGeometry(.055,.015,.01),std(0x1f2440),V(.02,.95,.192),camp);
+
+  /* fontanella al centro nord */
+  mesh(new THREE.CylinderGeometry(.26,.30,.12,16),std(0xd8d2c5),V(.2,.06,-2.1));
+  mesh(new THREE.CylinderGeometry(.2,.2,.06,16),std(0x4ea3d9,{roughness:.15,metalness:.2}),V(.2,.11,-2.1));
+  mesh(new THREE.CylinderGeometry(.04,.06,.24,10),std(0xd8d2c5),V(.2,.22,-2.1));
+
+  /* lampioni d'epoca attorno alla piazza */
+  for(const [x,z] of [[-1.1,-2.5],[1.45,-2.5],[-3.3,-1.2],[3.3,-1.2]]) lampione(x,z);
+
+  /* alberi di ulivo */
+  for(const [x,z,s] of [[-3.8,-2,1],[3.8,-1.6,.9],[-3.7,.2,.8],[3.7,3.6,1],[-3.6,3.5,1.1],[1.2,-3.8,.8],[-.8,-3.8,.7],[3.9,1.2,.7]]) albero(x,z,s*.72);
+
+  /* mazzi di carte impilati */
+  [['IMPREVISTI',0xd9714a,-2.65],['COSE DI PAESE',0xe9b94a,2.65]].forEach(([n,c,x])=>{
+    const m=mesh(new THREE.BoxGeometry(1.52,.22,.96),std(c),V(x,.13,-1.65));m.rotation.y=x<0?.22:-.22;
+    const t=mesh(new THREE.PlaneGeometry(1.42,.86),std(0xffffff,{map:tela(420,256,q=>{
+      q.fillStyle='#fffaf0';q.fillRect(0,0,420,256);
+      q.strokeStyle='#1f2440';q.lineWidth=8;q.strokeRect(10,10,400,236);
+      scrivi(q,n,210,80,380,56);
+    })}),V(0,.115,0),m);
     t.rotation.x=-Math.PI/2;
   });
+
+  /* lucciole / particelle atmosferiche leggere */
+  const pCount=48;
+  const pGeo=new THREE.BufferGeometry();
+  const pPos=new Float32Array(pCount*3);
+  for(let i=0;i<pCount;i++){
+    pPos[i*3]=(Math.random()-0.5)*11;
+    pPos[i*3+1]=0.4+Math.random()*3.2;
+    pPos[i*3+2]=(Math.random()-0.5)*11;
+  }
+  pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+  const particelle=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xffe28a,size:0.09,transparent:true,opacity:0.75}));
+  scena.add(particelle);
 
   /* ---------- animazioni ---------- */
   const attive=new Set();let velocita=1;
@@ -198,7 +343,7 @@ export function creaScena(contenitore,alClick){
     if(i===10){if(prigione){dx=dx*.6+.25;dz=dz*.6-.25;} else {dx=dx*.8-.1;dz=dz*.6+.52;}}
     return punto(i,dx,dz,.06);
   }
-  const verso=i=>angolo(lato(i))+Math.PI; // il muso guarda nel senso di marcia
+  const verso=i=>angolo(lato(i))+Math.PI;
   function riordina(){
     for(const [id,v] of pedine){v.m.position.copy(posto(id,v.i,v.dentro));v.m.rotation.y=verso(v.i);v.m.scale.setScalar(i1(v.i,v.dentro)?.6:.74);}
   }
@@ -215,7 +360,7 @@ export function creaScena(contenitore,alClick){
       const r0=v.m.rotation.y,r1=verso(passo>0?i:j),dr=Math.atan2(Math.sin(r1-r0),Math.cos(r1-r0));
       suCasella(j,6.8);
       await tween(n>14?120:230,t=>{
-        v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*.55;
+        v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*.58;
         v.m.rotation.y=r0+dr*t;
       });
       i=j;
@@ -227,7 +372,7 @@ export function creaScena(contenitore,alClick){
     const v=pedine.get(id);if(!v) return;
     const p0=v.m.position.clone();v.i=10;v.dentro=true;const p1=posto(id,10,true);
     suCasella(10,6.5);
-    await tween(900,t=>{v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*3;v.m.rotation.y+=.2*(t<1);});
+    await tween(900,t=>{v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*3.2;v.m.rotation.y+=.22*(t<1);});
     riordina();
   }
 
@@ -236,10 +381,13 @@ export function creaScena(contenitore,alClick){
   let chiaveExtra='';
   function edificio(p,albergo,ang){
     const g=new THREE.Group();g.position.copy(p);g.rotation.y=ang;extra.add(g);
-    const w=albergo?.55:.17,h=albergo?.3:.15;
-    mesh(new THREE.BoxGeometry(w,h,.22),std(albergo?0xc0392b:0x2e8b57),V(0,h/2,0),g);
-    const geo=new THREE.CylinderGeometry(.13,.13,w+.02,3);geo.rotateZ(Math.PI/2);geo.rotateX(-Math.PI/2);
-    mesh(geo,std(albergo?0x7d241b:0x1d5c39),V(0,h+.06,0),g);
+    const w=albergo?.56:.18,h=albergo?.32:.16;
+    mesh(new THREE.BoxGeometry(w,h,.23),std(albergo?0xc0392b:0x2e8b57),V(0,h/2,0),g);
+    const geo=new THREE.CylinderGeometry(.135,.135,w+.02,3);geo.rotateZ(Math.PI/2);geo.rotateX(-Math.PI/2);
+    mesh(geo,std(albergo?0x7d241b:0x1d5c39),V(0,h+.065,0),g);
+    /* finestrina luminosa */
+    const fin=std(0xffe599,{emissive:0xffb84d,emissiveIntensity:.6});
+    mesh(new THREE.BoxGeometry(w*.35,h*.3,.02),fin,V(0,h*.55,.12),g);
     return g;
   }
   let banconota=null;
@@ -278,8 +426,8 @@ export function creaScena(contenitore,alClick){
     if(String(stato.dice)!==ultimoDado){ultimoDado=String(stato.dice);dadi.mostra(stato.dice);}
   }
 
-  /* anello sotto la pedina di turno */
-  const anello=mesh(new THREE.TorusGeometry(.38,.035,8,32),std(0xf2c53d,{emissive:0x8a6a00}),V());
+  /* anello luminoso sotto la pedina di turno */
+  const anello=mesh(new THREE.TorusGeometry(.39,.04,10,32),std(0xf2c53d,{emissive:0xd49b00,emissiveIntensity:.8}),V());
   anello.rotation.x=Math.PI/2;anello.visible=false;let diTurno=null;
 
   let w=0,h=0,prima=performance.now();
@@ -298,13 +446,20 @@ export function creaScena(contenitore,alClick){
     const k=1-Math.exp(-dt*4*Math.max(1,velocita*.8));
     for(const c of ['x','z','r','phi']) ora[c]+=(meta[c]-ora[c])*k;
     ora.th+=Math.atan2(Math.sin(meta.th-ora.th),Math.cos(meta.th-ora.th))*k;
-    /* su schermi stretti la telecamera si allontana */
     const r=ora.r*Math.max(1,Math.min(2.1,.95/cam.aspect));
     cam.position.set(ora.x+r*Math.sin(ora.phi)*Math.sin(ora.th),r*Math.cos(ora.phi),ora.z+r*Math.sin(ora.phi)*Math.cos(ora.th));
     cam.lookAt(ora.x,0,ora.z);
     const v=pedine.get(diTurno);anello.visible=!!v;
-    if(v){anello.position.set(v.m.position.x,.09,v.m.position.z);anello.scale.setScalar(1+Math.sin(t/250)*.08);}
-    if(banconota) banconota.children[1].position.y=.85+Math.sin(t/350)*.08;
+    if(v){
+      anello.position.set(v.m.position.x,.09,v.m.position.z);
+      anello.scale.setScalar(1+Math.sin(t/220)*.1);
+      anello.rotation.z=t*0.0012;
+    }
+    if(banconota){
+      banconota.children[0].rotation.y=.5+Math.sin(t/600)*.12;
+      banconota.children[1].position.y=.85+Math.sin(t/350)*.09;
+    }
+    particelle.rotation.y=t*0.00004;
     renderer.render(scena,cam);
   }
   requestAnimationFrame(disegna);
