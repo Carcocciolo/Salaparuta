@@ -27,3 +27,5 @@ Aprire index.html con un doppio clic non funziona: serve un server (GitHub Pages
 | lib/ | three.js 0.170.0 e PeerJS 1.5.4 (licenza MIT) |
 
 Posizioni delle vie: © contributori OpenStreetMap (ODbL), tramite distanzechilometriche.net. Forme ed edifici della mappa sono stilizzati.
+
+Quando pubblichi una modifica a js/ o css/, aumenta il numero `?v=6` in index.html e negli import (tutti uguali), così i telefoni non usano la copia vecchia.

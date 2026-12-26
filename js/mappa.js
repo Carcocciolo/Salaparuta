@@ -2,9 +2,9 @@
    Le posizioni delle vie sono quelle reali (dati OpenStreetMap, da distanzechilometriche.net);
    forma delle strade ed edifici sono stilizzati. */
 import * as THREE from '../lib/three.module.min.js';
-import {C} from './data.js';
-import {tegole} from './effetti.js';
-import {tela,mat,box,tetto,cil,sfera,pezzo,compatta} from './modelli.js';
+import {C} from './data.js?v=6';
+import {tegole} from './effetti.js?v=6';
+import {tela,mat,box,tetto,cil,sfera,pezzo,compatta} from './modelli.js?v=6';
 
 const COORD={
  'Via Trieste':[37.7591,13.0094],'Via Torino':[37.7601,13.0127],'Via Lombardia':[37.7554,13.0091],

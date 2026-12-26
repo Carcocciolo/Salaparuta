@@ -1,11 +1,11 @@
 /* Tavolo 3D, telecamera e animazioni. */
 import * as THREE from '../lib/three.module.min.js';
-import {C,GRUPPI} from './data.js';
-import {creaPedina} from './pawns.js';
-import {creaDadi} from './dice.js';
-import {MODELLI,tela,compatta} from './modelli.js';
-import {creaMappa} from './mappa.js';
-import {legno,grana,creaParticelle} from './effetti.js';
+import {C,GRUPPI} from './data.js?v=6';
+import {creaPedina} from './pawns.js?v=6';
+import {creaDadi} from './dice.js?v=6';
+import {MODELLI,tela,compatta} from './modelli.js?v=6';
+import {creaMappa} from './mappa.js?v=6';
+import {legno,grana,creaParticelle} from './effetti.js?v=6';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const lato=i=>Math.floor(i/10);

@@ -1,12 +1,12 @@
 /* Menu, interfaccia di gioco e collegamento fra regole, scena 3D, rete e bot. */
-import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js';
-import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js';
-import {mossaBot} from './bot.js';
-import {creaScena} from './scene.js';
-import {miniature} from './pawns.js';
-import {ospita,entra,codiceNuovo} from './net.js';
-import {suoni,eMuto,cambiaMuto} from './audio.js';
-import {patrimonio,riepilogo} from './statistiche.js';
+import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=6';
+import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=6';
+import {mossaBot} from './bot.js?v=6';
+import {creaScena} from './scene.js?v=6';
+import {miniature} from './pawns.js?v=6';
+import {ospita,entra,codiceNuovo} from './net.js?v=6';
+import {suoni,eMuto,cambiaMuto} from './audio.js?v=6';
+import {patrimonio,riepilogo} from './statistiche.js?v=6';
 
 const $=q=>document.querySelector(q);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
