@@ -1,13 +1,19 @@
 /* Tavolo 3D, telecamera e animazioni. */
 import * as THREE from '../lib/three.module.min.js';
-import {C,GRUPPI} from './data.js?v=9';
-import {creaPedina} from './pawns.js?v=9';
-import {creaDadi} from './dice.js?v=9';
-import {MODELLI,LUCI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=9';
-import {creaMappa} from './mappa.js?v=9';
-import {grana,creaParticelle} from './effetti.js?v=9';
+import {C,GRUPPI} from './data.js?v=10';
+import {creaPedina} from './pawns.js?v=10';
+import {creaDadi} from './dice.js?v=10';
+import {MODELLI,LUCI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=10';
+import {creaMappa} from './mappa.js?v=10';
+import {grana,creaParticelle} from './effetti.js?v=10';
+import {creaFesta} from './festa.js?v=10';
+import {EffectComposer} from '../lib/fx/EffectComposer.js';
+import {RenderPass} from '../lib/fx/RenderPass.js';
+import {UnrealBloomPass} from '../lib/fx/UnrealBloomPass.js';
+import {OutputPass} from '../lib/fx/OutputPass.js';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const caso=a=>(Math.random()-.5)*a;
 const lato=i=>Math.floor(i/10);
 const angolo=s=>[0,-Math.PI/2,Math.PI,Math.PI/2][s];
 /* misure: larghezza e profondita' delle caselle, meta' del centro e distanza della fila */
@@ -119,20 +125,27 @@ function arredaTavolo(scena){
   return mazzi;
 }
 
-export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},alPasso=()=>{}}={}){
+export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=>{},alRimbalzo=()=>{},alPasso=()=>{},alLento=()=>{}}={}){
   const renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   contenitore.appendChild(renderer.domElement);
   const scena=new THREE.Scene();
-  scena.background=new THREE.Color('#1c100b');
+  const festa3d=creaFesta(scena);
   const cam=new THREE.PerspectiveCamera(42,1,.1,100);
-  scena.add(new THREE.HemisphereLight(0xfff6e8,0x6b4a33,1.45));
-  scena.fog=new THREE.Fog(0x1c100b,36,75);
-  const sole=new THREE.DirectionalLight(0xffe4c2,1.9);sole.position.set(11,11,7);sole.castShadow=true;
+  scena.add(new THREE.HemisphereLight(0xf0ecff,0x6a4026,1.4));
+  scena.fog=new THREE.Fog(0x2a1a45,45,110);
+  const sole=new THREE.DirectionalLight(0xffe0b4,2.05);sole.position.set(11,11,7);sole.castShadow=true;
   sole.shadow.mapSize.set(2048,2048);Object.assign(sole.shadow.camera,{left:-12,right:12,top:12,bottom:-12});
   sole.shadow.bias=-.0005;sole.shadow.radius=4;scena.add(sole);
 
+  for(const [x,z,c] of [[-11,-8,0xff7a3c],[11,6,0x5a8cff]]){const l=new THREE.PointLight(c,55,22,2);l.position.set(x,4,z);scena.add(l);}
+  /* bagliore delle luci: si puo' spegnere sui dispositivi lenti */
+  const composito=new EffectComposer(renderer,new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,samples:4}));
+  composito.addPass(new RenderPass(scena,cam));
+  composito.addPass(new UnrealBloomPass(new THREE.Vector2(256,256),.48,.5,1));
+  composito.addPass(new OutputPass());
+  let leggera=false;
   const std=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.7,...o});
   function mesh(geo,m,p,parent=scena){const o=new THREE.Mesh(geo,m);o.position.copy(p);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
 
@@ -175,34 +188,38 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
 
   /* ---------- telecamera ---------- */
   const ora={x:0,z:0,r:25,phi:.72,th:0},meta={...ora};
-  let modo='auto';
-  function inquadra(o){if(modo==='auto') Object.assign(meta,o);}
+  const mio={th:0,phi:0,zoom:1}; // come il giocatore ha girato la visuale
+  let regia=false; // durante le scene la telecamera e' guidata da un'animazione
+  const inquadra=o=>{if(!regia) Object.assign(meta,o);};
   const panoramica=()=>inquadra({x:0,z:.8,r:23.5,phi:.66,th:0});
-  const suDadi=c=>inquadra({x:c.x,z:c.z,r:9.5,phi:.55,th:0});
+  const suDadi=c=>inquadra({x:c.x,z:c.z,r:9,phi:.62,th:0});
   function suMappa(i){
     const v=i!==undefined&&mappa.pos(i);
-    inquadra(v?{x:v.x,z:v.z,r:4.8,phi:.55,th:0}:{x:0,z:0,r:14,phi:.45,th:0});
+    inquadra(v?{x:v.x,z:v.z,r:5.2,phi:.7,th:0}:{x:0,z:0,r:14,phi:.45,th:0});
   }
   function suCasella(i,vicino=6.2){
     const p=punto(i,0,-.7);vicino+=2;
-    inquadra({x:p.x,z:p.z,r:vicino,phi:.62,th:angolo(lato(i))});
+    inquadra({x:p.x,z:p.z,r:vicino,phi:.7,th:angolo(lato(i))});
   }
-  function impostaModo(m){
-    modo=m;
-    if(m==='alto') Object.assign(meta,{x:0,z:0,r:24,phi:.02,th:0});
-    if(m==='paese') Object.assign(meta,{x:0,z:0,r:14,phi:.45,th:0});
-    if(m==='auto') panoramica();
-  }
+  function raddrizza(){Object.assign(mio,{th:0,phi:0,zoom:1});}
 
-  /* trascina per ruotare, rotella o pizzico per lo zoom */
-  const dita=new Map();let mosso=0,dist=0;
+  /* trascina per ruotare, rotella o pizzico per lo zoom; tocco e pressione lunga */
+  const dita=new Map();let mosso=0,dist=0,tenuto=null,consumato=false;
   const el=renderer.domElement;el.style.touchAction='none';
-  el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);dita.set(e.pointerId,[e.clientX,e.clientY]);if(dita.size===1) mosso=0;dist=0;});
   const sotto=e=>{
     const r=el.getBoundingClientRect();
     raggio.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam);
     return raggio.intersectObjects(caselle)[0]?.object.userData.i;
   };
+  const raggio=new THREE.Raycaster();
+  el.addEventListener('pointerdown',e=>{
+    el.setPointerCapture(e.pointerId);dita.set(e.pointerId,[e.clientX,e.clientY]);dist=0;clearTimeout(tenuto);
+    if(dita.size===1){
+      mosso=0;consumato=false;const i=sotto(e);
+      if(i!==undefined) tenuto=setTimeout(()=>{if(mosso<8&&dita.size===1){consumato=true;alTieni(i);}},480);
+    } else consumato=true;
+  });
+  el.addEventListener('contextmenu',e=>e.preventDefault());
   el.addEventListener('pointerleave',()=>alHover());
   el.addEventListener('pointermove',e=>{
     const p=dita.get(e.pointerId);
@@ -211,26 +228,30 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
     const dx=e.clientX-p[0],dy=e.clientY-p[1];dita.set(e.pointerId,[e.clientX,e.clientY]);
     mosso+=Math.abs(dx)+Math.abs(dy);
     if(mosso<8) return;
-    libera();
-    if(dita.size===1){meta.th-=dx*.007;meta.phi=Math.min(1.25,Math.max(.02,meta.phi-dy*.006));}
+    clearTimeout(tenuto);
+    if(dita.size===1){mio.th-=dx*.007;mio.phi=Math.min(.7,Math.max(-.65,mio.phi-dy*.006));}
     else {
       const [a,b]=[...dita.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
       if(dist) zoom(dist/d);dist=d;
     }
   });
-  const raggio=new THREE.Raycaster();
   const su=e=>{
     if(!dita.delete(e.pointerId)) return;
-    if(mosso<8&&e.type==='pointerup'){
-      const i=sotto(e);if(i!==undefined) alClick(i);
-    }
+    clearTimeout(tenuto);
+    if(mosso<8&&!consumato&&e.type==='pointerup') alTocco(sotto(e));
   };
   el.addEventListener('pointerup',su);el.addEventListener('pointercancel',su);
-  let onLibera=()=>{};
-  function libera(){if(modo!=='libera'){modo='libera';onLibera();}}
-  function zoom(k){meta.r=Math.min(40,Math.max(4,meta.r*k));}
-  el.addEventListener('wheel',e=>{e.preventDefault();libera();zoom(e.deltaY>0?1.1:.9);},{passive:false});
+  function zoom(k){mio.zoom=Math.min(2.2,Math.max(.4,mio.zoom*k));}
+  el.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9);},{passive:false});
 
+  /* scena d'apertura: si scende dal cielo sul tavolo, fra i fuochi */
+  async function apertura(){
+    regia=true;const fine={x:0,z:.8,r:23.5,phi:.66,th:0},da={x:0,z:-3,r:44,phi:1.3,th:-2.4};
+    Object.assign(ora,da);Object.assign(meta,da);
+    for(let k=0;k<6;k++) setTimeout(()=>festa3d.razzo(V(caso(16),3+Math.random()*3,-9+caso(5))),k*330);
+    await tween(3800,t=>{const u=liscio(t);for(const c in fine){ora[c]=meta[c]=da[c]+(fine[c]-da[c])*u;}});
+    regia=false;
+  }
   /* ---------- pedine ---------- */
   const pedine=new Map(); // id -> {m,i}
   function posto(id,i,prigione){
@@ -255,30 +276,45 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
     const v=pedine.get(id);if(!v) return;
     v.dentro=false;
     const n=passo>0?(a-da+40)%40:(da-a+40)%40;
-    suCasella(da,7);
+    suCasella(da,5.6);
+    festa3d.colonna(v.m.position,v.colore,.7,.4);
+    await tween(260,t=>{const s=v.m.scale.x;v.m.scale.y=s*(1-Math.sin(t*Math.PI)*.35);}); // si carica
     let i=da;
     for(let k=0;k<n;k++){
       const j=(i+passo+40)%40,p0=v.m.position.clone();v.i=j;const p1=posto(id,j,false);
       const r0=v.m.rotation.y,r1=verso(passo>0?i:j),dr=Math.atan2(Math.sin(r1-r0),Math.cos(r1-r0));
-      suCasella(j,6.8);
+      suCasella(j,5.4);
       if(j===0&&passo>0) festa();
-      let fumo=0;const base=v.m.scale.x;
-      await tween(n>14?130:250,t=>{
-        v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*.62;
-        v.m.rotation.y=r0+dr*t;v.m.scale.y=base*(1+Math.sin(t*Math.PI*2)*.12);
-        if(t-fumo>.14&&t<.95){fumo=t;particelle.scia(v.m.position,v.colore);}
+      let fumo=0;const base=v.m.scale.x,ultimo=k===n-1,alto=ultimo?2.1:.8;
+      await tween(ultimo?560:n>14?130:240,t=>{
+        v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*alto;
+        v.m.rotation.y=r0+dr*t+(ultimo?liscio(t)*Math.PI*2:0);v.m.scale.y=base*(1+Math.sin(t*Math.PI*2)*.2);
+        if(t-fumo>.1&&t<.95){fumo=t;particelle.scia(v.m.position,v.colore);}
       });
       v.m.scale.y=base;alPasso();
+      festa3d.onda(V(p1.x,.14,p1.z),v.colore,ultimo?2.3:.8,ultimo?.7:.35);
       i=j;
     }
-    riordina();suCasella(a,5.6);
-    await tween(280,t=>{const s=1-Math.sin(t*Math.PI)*.25;v.m.scale.y=v.m.scale.x*s;});
+    riordina();
+    const p=v.m.position.clone();
+    scossa=Math.max(scossa,.32);alRimbalzo(1);
+    particelle.polvere(p);festa3d.colonna(p,v.colore,1.1);
+    await tween(300,t=>{const s=1-Math.sin(t*Math.PI)*.4;v.m.scale.y=v.m.scale.x*s;});
   }
   async function arresta(id){
     const v=pedine.get(id);if(!v) return;
     const p0=v.m.position.clone();v.i=10;v.dentro=true;const p1=posto(id,10,true);
-    suCasella(10,6.5);
-    await tween(900,t=>{v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*3;v.m.rotation.y+=.2*(t<1);});
+    suCasella(10,5.8);
+    /* lampeggianti */
+    const luci=[0xff1030,0x1060ff].map((c,k)=>{const l=new THREE.PointLight(c,0,9,2);l.position.copy(punto(10,k?.9:-.9,.4,1.3));scena.add(l);return l;});
+    let n=0;
+    await tween(1300,t=>{
+      v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*4;v.m.rotation.y+=.3*(t<1);
+      const k=Math.floor(t*14)%2;luci[0].intensity=k?45:0;luci[1].intensity=k?0:45;
+      if(t>n*.3&&n<3){n++;festa3d.onda(punto(10,0,0,.2),n%2?0xff1030:0x1060ff,2.6,.6);}
+    });
+    scossa=.4;particelle.polvere(p1);
+    for(const l of luci) scena.remove(l);
     riordina();
   }
 
@@ -289,6 +325,7 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
     const l=costruiti[i];if(!l?.length) return;
     const g=l[l.length-1],s=g.scale.x,y=g.position.y;
     particelle.polvere(punto(i,0,-.9,.15));
+    festa3d.onda(punto(i,0,-.9,.2),0xfff1b0,1.5);festa3d.razzo(punto(i,0,-.9,3.4));
     await tween(650,t=>{
       const k=t-1,e=1+2.7*k*k*k+1.7*k*k; // rimbalzo oltre la misura finale
       g.scale.setScalar(s*Math.max(.05,e));g.position.y=y+(1-t)*1.2;
@@ -414,6 +451,7 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
   let inFesta=0;
   function festa(){
     inFesta=performance.now()+2600;
+    for(let k=0;k<4;k++) setTimeout(()=>festa3d.razzo(punto(0,caso(3),-.8+caso(2),2.6+Math.random()*1.5)),k*220);
     particelle.coriandoli(punto(0,-.1,-.8,1.3));
   }
 
@@ -459,13 +497,76 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
     fronte.map.dispose();
   }
 
-  let w=0,h=0,prima=performance.now();
+  async function acquisto(i,colore){
+    suCasella(i,4.4);
+    await tween(420,()=>{});
+    const p=punto(i,0,0,.12);
+    festa3d.colonna(p,colore,1.8,.62);festa3d.onda(p,colore,2.8,.8);scossa=.3;
+    for(let k=0;k<3;k++) setTimeout(()=>festa3d.fuoco(V(p.x+caso(2.4),2.6+Math.random()*1.4,p.z+caso(2.4)),colore,90,2.6),k*190);
+    await tween(950,()=>{});
+  }
+  /* le monete volano da chi paga a chi incassa */
+  async function pagamento(da,a){
+    const u=pedine.get(da),v=pedine.get(a);if(!u||!v) return;
+    const p0=u.m.position.clone(),p1=v.m.position.clone(),d=p0.distanceTo(p1);
+    const m=p0.clone().add(p1).multiplyScalar(.5);
+    inquadra({x:m.x,z:m.z,r:Math.max(8,d*1.25+5),phi:.62,th:0});
+    const geo=new THREE.CylinderGeometry(.14,.14,.045,16),mat_=new THREE.MeshBasicMaterial({color:new THREE.Color(0xffc93c).multiplyScalar(1.5)});
+    const monete=Array.from({length:18},()=>{const o=new THREE.Mesh(geo,mat_);o.visible=false;scena.add(o);return {o,dx:caso(.8),dz:caso(.8),h:2+Math.random()*1.6,arrivata:false};});
+    festa3d.onda(V(p0.x,.15,p0.z),0xff4a2a,1.3);
+    await tween(1500,t=>monete.forEach((c,k)=>{
+      const q=Math.max(0,Math.min(1,(t-k*.022)/.6));c.o.visible=q>0&&q<1;
+      c.o.position.lerpVectors(p0,p1,q);const s=Math.sin(q*Math.PI);
+      c.o.position.x+=c.dx*s;c.o.position.z+=c.dz*s;c.o.position.y+=.4+c.h*s;c.o.rotation.set(q*14+k,k,q*9);
+      if(q>=1&&!c.arrivata){c.arrivata=true;if(k%5===0){festa3d.onda(V(p1.x,.15,p1.z),0xffc93c,1.1,.4);alRimbalzo(.5);}}
+    }));
+    monete.forEach(c=>scena.remove(c.o));geo.dispose();mat_.dispose();
+  }
+  /* all'inizio le proprieta' volano dal centro ognuna sulla sua casella */
+  async function distribuzione(lista){
+    panoramica();
+    const geo=new THREE.BoxGeometry(.6,.03,.9);
+    const tutte=lista.map(({i,colore},k)=>{
+      const o=new THREE.Mesh(geo,[0,1,2,3,4,5].map(f=>new THREE.MeshBasicMaterial({color:f===2?colore:0xf3e8cc})));o.visible=false;scena.add(o);
+      return {o,i,colore,k,giu:false};
+    });
+    const n=tutte.length,durata=1100+n*85;
+    await tween(durata,t=>{
+      const ms=t*durata;
+      for(const c of tutte){
+        const q=Math.max(0,Math.min(1,(ms-c.k*85)/850));c.o.visible=q>0;
+        const p1=punto(c.i,0,0,.2);c.o.position.lerpVectors(V(0,4,0),p1,liscio(q));c.o.position.y+=Math.sin(q*Math.PI)*3;
+        c.o.rotation.set((1-q)*7,angolo(lato(c.i))+(1-q)*5,0);
+        if(q>=1&&!c.giu){c.giu=true;festa3d.onda(punto(c.i,0,0,.15),c.colore,1.1,.5);if(c.k%2===0) alPasso();}
+      }
+    });
+    await tween(500,()=>{});
+    for(const c of tutte){scena.remove(c.o);c.o.material.forEach(m=>m.dispose());}
+    geo.dispose();
+  }
+  async function trionfo(){
+    panoramica();await tween(300,()=>{});
+    regia=true;const th=ora.th;
+    for(let k=0;k<22;k++) setTimeout(()=>festa3d.razzo(V(caso(15),2.5+Math.random()*4,caso(12))),k*260);
+    await tween(6000,t=>{ora.th=meta.th=th+liscio(t)*Math.PI*2;ora.r=meta.r=23.5-Math.sin(t*Math.PI)*7;});
+    regia=false;
+  }
+  /* tiro doppio */
+  function doppio(){
+    for(const p of dadi.posizioni()){festa3d.colonna(p,0xffc400,.8,.3);festa3d.onda(V(p.x,.15,p.z),0xffc400,1.4);festa3d.fuoco(V(p.x,p.y+1.6,p.z),0xffc400,36,2.6);}
+    scossa=.35;
+  }
+
+  let w=0,h=0,prima=performance.now(),lenti=0,fotogrammi=0;
   function disegna(t){
     requestAnimationFrame(disegna);
-    const dt=Math.min(.1,(t-prima)/1000);prima=t;
+    const dt=Math.min(.1,(t-prima)/1000);
+    /* se il dispositivo arranca si passa da soli agli effetti leggeri */
+    if(!leggera&&!document.hidden&&fotogrammi<240){fotogrammi++;if(t-prima>48) lenti++;if(fotogrammi===240&&lenti>150) alLento();}
+    prima=t;
     if(contenitore.clientWidth!==w||contenitore.clientHeight!==h){
       w=contenitore.clientWidth;h=contenitore.clientHeight;
-      if(w&&h){renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}
+      if(w&&h){renderer.setSize(w,h);composito.setPixelRatio(renderer.getPixelRatio());composito.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}
     }
     if(!w||!h) return;
     for(const a of [...attive]){
@@ -476,28 +577,29 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
     for(const c of ['x','z','r','phi']) ora[c]+=(meta[c]-ora[c])*k;
     ora.th+=Math.atan2(Math.sin(meta.th-ora.th),Math.cos(meta.th-ora.th))*k;
     /* su schermi stretti la telecamera si allontana */
-    const r=ora.r*Math.max(1,Math.min(2.1,.95/cam.aspect));
-    cam.position.set(ora.x+r*Math.sin(ora.phi)*Math.sin(ora.th),r*Math.cos(ora.phi),ora.z+r*Math.sin(ora.phi)*Math.cos(ora.th));
+    const libero=regia?0:1,r=ora.r*Math.max(1,Math.min(2.1,.95/cam.aspect))*(regia?1:mio.zoom);
+    const phi=Math.min(1.36,Math.max(.03,ora.phi+mio.phi*libero)),th=ora.th+mio.th*libero;
+    cam.position.set(ora.x+r*Math.sin(phi)*Math.sin(th),r*Math.cos(phi),ora.z+r*Math.sin(phi)*Math.cos(th));
     cam.lookAt(ora.x,0,ora.z);
     if(scossa>.005){cam.position.x+=(Math.random()-.5)*scossa;cam.position.y+=(Math.random()-.5)*scossa;scossa*=Math.exp(-dt*9);}
-    particelle.avanza(dt);bagliore.opacity=.65+Math.sin(t/200)*.35;
+    particelle.avanza(dt);festa3d.avanza(dt,t);bagliore.opacity=.65+Math.sin(t/200)*.35;
     const v=pedine.get(diTurno);anello.visible=!!v;
     if(v){anello.position.set(v.m.position.x,.09,v.m.position.z);anello.scale.setScalar(1+Math.sin(t/250)*.08);}
     mappa.onda(t);
     const ora_=performance.now(),festosa=ora_<inFesta;
     LUCI.forEach((l,k)=>l.emissiveIntensity=festosa?(Math.floor(ora_/110)%3===k?2.4:.15):.55+.55*Math.max(0,Math.sin(ora_/420+k*2.09)));
     if(banconota) banconota.children[1].position.y=.85+Math.sin(t/350)*.08;
-    renderer.render(scena,cam);
+    if(leggera) renderer.render(scena,cam); else composito.render();
   }
   requestAnimationFrame(disegna);
   document.addEventListener('visibilitychange',()=>{if(document.hidden) for(const a of [...attive]) a.chiudi();});
 
   return {
-    sincronizza,evidenzia,costruzione,suMappa,cammina,arresta,pausa,panoramica,suCasella,mostraSoldi,impostaModo,
+    sincronizza,evidenzia,costruzione,suMappa,cammina,arresta,pausa,panoramica,suCasella,mostraSoldi,raddrizza,apertura,acquisto,pagamento,distribuzione,trionfo,doppio,
     lancia:d=>{ultimoDado=String(d);suDadi(dadi.scegli());return dadi.lancia(d);},
     somma,soldi,carta,festa,
     turno:id=>diTurno=id,
     velocita:v=>velocita=v,
-    onLibera:f=>onLibera=f
+    qualita(v){leggera=v;festa3d.leggera(v);renderer.setPixelRatio(v?1:Math.min(devicePixelRatio,2));w=0;}
   };
 }

@@ -71,3 +71,7 @@ export const MAZZI={
  ]
 };
 
+
+/* proprieta' distribuite all'inizio, in base al numero di giocatori */
+export const INIZIALI={2:7,3:6,4:5,5:4,6:3,7:2,8:2};
+export const RESTO_MINIMO=300;

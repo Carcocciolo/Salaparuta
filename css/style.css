@@ -2,21 +2,22 @@
 @font-face{font-family:"Bodoni Moda";src:url(../lib/fonts/bodoni.woff2) format('woff2');font-weight:400 900;font-display:swap}
 @font-face{font-family:"Bodoni Moda";src:url(../lib/fonts/bodoni-italic.woff2) format('woff2');font-weight:400 900;font-style:italic;font-display:swap}
 :root{
-  --carta:#fbf6ea;
-  --carta2:#efe6cf;
-  --inchiostro:#1d1b2e;
-  --tenue:#6d6475;
-  --cotto:#b4472a;
-  --verde:#2f5d50;
-  --filo:rgba(29,27,46,.16);
-  --ombra:0 2px 0 rgba(0,0,0,.25),0 12px 30px rgba(0,0,0,.35);
+  --carta:#171a3d;
+  --carta2:#262b5e;
+  --inchiostro:#fbf1d8;
+  --tenue:#aeadd0;
+  --cotto:#e2482f;
+  --verde:#2c7a66;
+  --oro:#f2c14e;
+  --filo:rgba(251,241,216,.16);
+  --ombra:0 0 0 1px rgba(242,193,78,.45),0 14px 34px rgba(0,0,0,.5);
   --titoli:"Bodoni Moda",Didot,Georgia,serif;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{
   margin:0;min-height:100vh;
-  background:#1c100b radial-gradient(ellipse at 50% 0%,#5a3620 0%,#2e1a10 45%,#1c100b 100%) fixed;
+  background:#070a20 radial-gradient(ellipse at 50% 110%,#a8486a 0%,#3a2264 30%,#111a4a 60%,#070a20 100%) fixed;
   color:var(--inchiostro);
   font:400 15px/1.45 Jost,system-ui,sans-serif;
   -webkit-font-smoothing:antialiased;
@@ -77,10 +78,13 @@ input[type=range]{width:100%;accent-color:var(--cotto);padding:0;border:0}
 
 .volo{position:fixed;font:700 24px var(--titoli);pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.55);animation:vola 1.4s cubic-bezier(.16,1,.3,1) forwards;z-index:6}
 
-#strumenti{position:absolute;top:12px;right:12px;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:min(720px,calc(100% - 260px));z-index:2;background:var(--carta);padding:4px;border-radius:8px;box-shadow:var(--ombra)}
-#strumenti button{padding:5px 11px;font-size:13px;font-weight:500;border-color:transparent;background:transparent}
-#strumenti button:hover:not(:disabled){background:var(--carta2)}
-#strumenti .attiva,#strumenti .attiva:hover:not(:disabled){background:var(--inchiostro);color:var(--carta)}
+#strumenti{position:absolute;top:10px;right:10px;display:flex;gap:8px;align-items:center;z-index:4}
+#strumenti button{width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:var(--carta);box-shadow:var(--ombra)}
+#strumenti svg{display:block;width:100%;height:100%;fill:none;stroke:var(--oro);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#opzioni{position:absolute;top:62px;right:10px;display:flex;flex-direction:column;gap:2px;width:210px;padding:6px;background:var(--carta);border-radius:14px;box-shadow:var(--ombra);z-index:5;animation:sali .2s ease-out}
+#opzioni button{text-align:left;border:0;background:transparent;padding:10px 12px}
+#opzioni button:hover:not(:disabled),#opzioni .attiva{background:var(--carta2)}
+#opzioni #menu{color:#ff8d74;border-top:1px solid var(--filo);border-radius:0 0 8px 8px}
 
 #cronaca{position:absolute;top:64px;right:12px;width:264px;background:var(--carta);border-radius:8px;box-shadow:var(--ombra);overflow:hidden;z-index:2;border-top:6px solid var(--colore)}
 #cronaca header{display:flex;align-items:center;gap:10px;text-align:left;margin:0;padding:8px 12px;border-bottom:1px solid var(--filo)}
@@ -117,7 +121,7 @@ dialog::backdrop{background:rgba(20,10,5,.6)}
 dialog table{width:100%;border-collapse:collapse}
 dialog td{padding:5px 0;border-bottom:1px solid rgba(22,27,46,.1)}
 dialog td+td{text-align:right;font-weight:700}
-.elenco{max-height:140px;overflow:auto;border:1px solid rgba(22,27,46,.16);border-radius:10px;padding:8px;margin-bottom:8px;background:#fff}
+.elenco{max-height:140px;overflow:auto;border:1px solid rgba(22,27,46,.16);border-radius:10px;padding:8px;margin-bottom:8px;background:var(--carta2)}
 .elenco label{font-weight:500;margin:2px 0}
 .elenco input{width:auto!important}
 
@@ -139,7 +143,7 @@ dialog td+td{text-align:right;font-weight:700}
 .colore{margin-bottom:6px}
 .colore>small{font-weight:700;opacity:.7}
 .colore>div{display:flex;flex-wrap:wrap;gap:6px}
-.elenco .mini,.mini{display:flex;flex-direction:column;width:104px;margin:0;padding:5px;background:#fff;border:2px solid #14102b22;border-top:9px solid;border-radius:8px;font-size:11px;line-height:1.25;cursor:pointer;position:relative;color:var(--inchiostro)}
+.elenco .mini,.mini{display:flex;flex-direction:column;width:104px;margin:0;padding:5px;background:var(--carta2);border:2px solid #14102b22;border-top:9px solid;border-radius:8px;font-size:11px;line-height:1.25;cursor:pointer;position:relative;color:var(--inchiostro)}
 .mini input{position:absolute;top:3px;right:3px;margin:0}
 .mini span{font-weight:700;padding-right:14px}
 .mini em{font-style:normal;font-weight:800;color:var(--cotto);font-size:10px}
@@ -161,20 +165,20 @@ dialog td+td{text-align:right;font-weight:700}
   #cronaca{width:230px}
 }
 @media (max-width:700px){
-  #strumenti{top:6px;left:6px;right:6px;max-width:none;justify-content:center;gap:2px}
-  #strumenti button{font-size:12px;padding:6px 7px}
-  #giocatori{left:6px;top:84px;width:150px;gap:4px}
+  #giocatori{left:6px;top:8px;width:150px;gap:4px}
   .giocatore{padding:2px 7px;gap:5px;border-left-width:5px}
   .giocatore img{width:24px;height:24px}
   .giocatore b,.soldi{font-size:12px}
-  #cronaca{top:84px;right:6px;width:min(190px,calc(100% - 172px))}
+  #cronaca{top:62px;right:6px;width:min(180px,calc(100% - 172px))}
   #cronaca header{padding:5px 8px;gap:6px}
   #cronaca img{width:26px;height:26px}
   #cronaca header b{font-size:16px}
   #cronaca ol{padding:3px 8px 6px}
   #cronaca li{font-size:12px;padding:2px 0}
   #cronaca li.forte{font-size:13px}
-  #cronaca li:nth-last-child(n+4){display:none}
+  #cronaca li:nth-last-child(n+3){display:none}
+  #cronaca img{display:none}
+  #striscione b{font-size:clamp(40px,13vw,60px)}
   #barra{font-size:14px}
 }
 @keyframes scendi{from{opacity:0;transform:translateY(-36px)}}
@@ -183,3 +187,25 @@ dialog td+td{text-align:right;font-weight:700}
 @keyframes vola{to{opacity:0;transform:translateY(-64px) scale(1.08)}}
 @keyframes compare{from{opacity:0;transform:scale(0) rotate(-360deg)}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+
+/* ---------- tocco, striscioni, veste da festa ---------- */
+#barra.sottile{width:auto;max-width:calc(100% - 24px);background:none;box-shadow:none;padding:0;pointer-events:none;white-space:nowrap;text-shadow:0 2px 8px #000}
+#barra.sottile .azioni{pointer-events:auto}
+.tocca{display:inline-block;padding:9px 20px;border-radius:99px;background:rgba(12,14,38,.72);color:var(--inchiostro);font-weight:600;letter-spacing:.04em;box-shadow:0 0 0 1px var(--oro),0 0 24px rgba(242,193,78,.45);animation:respira 1.6s ease-in-out infinite}
+#striscione{position:absolute;left:0;right:0;top:27%;z-index:5;pointer-events:none;text-align:center;padding:12px 0 16px;overflow:hidden;
+  background:linear-gradient(90deg,transparent,rgba(10,11,32,.88) 22%,rgba(10,11,32,.88) 78%,transparent);
+  border-block:3px solid;border-image:linear-gradient(90deg,transparent,var(--colore),transparent) 1;animation:striscia var(--durata) both}
+#striscione b{display:block;font:italic 900 clamp(46px,8vw,92px)/1.05 var(--titoli);color:#fff;text-shadow:0 0 18px var(--colore),0 0 42px var(--colore),0 4px 0 rgba(0,0,0,.4);animation:sbatti .45s cubic-bezier(.2,1.6,.4,1)}
+#striscione span{display:block;font-size:13px;letter-spacing:.32em;text-transform:uppercase;color:var(--inchiostro)}
+.giocatore{border-radius:10px}
+.giocatore.turno{background:linear-gradient(100deg,#f7d57a,#f2c14e);color:#171a3d;box-shadow:0 0 22px rgba(242,193,78,.55)}
+.schede .attiva,.schede .attiva:hover:not(:disabled){background:var(--oro);color:#171a3d}
+#home>header h1,#lobby>header h1{color:#ffe9ac;text-shadow:0 0 22px rgba(242,193,78,.6),0 0 60px rgba(226,72,47,.5)}
+#home>header p{color:var(--oro)}
+.pannello{outline-color:var(--oro)}
+.primo{background:linear-gradient(120deg,#ef5a32,#d8324f);border-color:#ffb27a;box-shadow:0 6px 20px rgba(226,72,47,.45)}
+.primo:hover:not(:disabled){background:linear-gradient(120deg,#ff6b3f,#e93f5c)}
+#fumetto{outline-color:var(--oro)}
+@keyframes respira{50%{transform:scale(1.06)}}
+@keyframes striscia{0%{opacity:0;transform:scaleY(.1)}9%{opacity:1;transform:none}86%{opacity:1}100%{opacity:0}}
+@keyframes sbatti{from{transform:scale(2.6);opacity:0;letter-spacing:.2em}}

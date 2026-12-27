@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Salaparuta · il gioco</title>
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 
@@ -51,16 +51,18 @@
   <section id="cronaca" aria-live="polite" hidden></section>
   <aside id="giocatori"></aside>
   <div id="strumenti">
-    <button data-cam="auto" class="attiva" title="La telecamera segue l'azione">Segui</button>
-    <button data-cam="alto" title="Tutto il tabellone dall'alto">Alto</button>
-    <button data-cam="paese" title="La mappa di Salaparuta">Paese</button>
-    <button id="veloce" title="Quanto va veloce la partita">Ritmo: calmo</button>
-    <button id="pausa" title="Ferma i bot">Pausa</button>
-    <button id="muto" title="Suoni">Audio sì</button>
     <span id="segnale" title="Ritardo del collegamento" hidden></span>
-    <button id="apri-lato">Proprietà</button>
-    <button id="menu">Esci</button>
+    <button id="apri-lato" title="Le tue proprietà" aria-label="Le tue proprietà"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
+    <button id="ingranaggio" title="Impostazioni" aria-label="Impostazioni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg></button>
   </div>
+  <nav id="opzioni" hidden>
+    <button id="veloce">Ritmo: calmo</button>
+    <button id="pausa">Pausa</button>
+    <button id="muto">Audio sì</button>
+    <button id="effetti">Effetti: pieni</button>
+    <button id="raddrizza">Raddrizza la visuale</button>
+    <button id="menu">Esci</button>
+  </nav>
   <aside id="lato">
     <button id="chiudi-lato">Chiudi</button>
     <h3>Le tue proprietà</h3><div id="mie"></div>
@@ -71,12 +73,13 @@
   <div id="fumetto" hidden></div>
   <div id="sugg" hidden></div>
   <div id="barra"></div>
+  <div id="striscione" aria-live="polite" hidden></div>
 </main>
 
 <dialog id="finestra"></dialog>
 <div id="avviso" role="status" hidden></div>
 
 <script src="lib/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

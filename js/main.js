@@ -1,12 +1,12 @@
 /* Menu, interfaccia di gioco e collegamento fra regole, scena 3D, rete e bot. */
-import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=9';
-import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=9';
-import {mossaBot} from './bot.js?v=9';
-import {creaScena} from './scene.js?v=9';
-import {miniature} from './pawns.js?v=9';
-import {ospita,entra,codiceNuovo} from './net.js?v=9';
-import {suoni,eMuto,cambiaMuto} from './audio.js?v=9';
-import {patrimonio,riepilogo} from './statistiche.js?v=9';
+import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=10';
+import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=10';
+import {mossaBot} from './bot.js?v=10';
+import {creaScena} from './scene.js?v=10';
+import {miniature} from './pawns.js?v=10';
+import {ospita,entra,codiceNuovo} from './net.js?v=10';
+import {suoni,eMuto,cambiaMuto} from './audio.js?v=10';
+import {patrimonio,riepilogo} from './statistiche.js?v=10';
 
 const $=q=>document.querySelector(q);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -22,6 +22,7 @@ let visto=null,occupato=false,inAttesa=false,timerBot=null,inPausa=false;
 const RITMI=[{nome:'calmo',anim:.8,lettura:1.5,bot:1700},{nome:'normale',anim:1.2,lettura:1,bot:900},{nome:'svelto',anim:2.6,lettura:.7,bot:350}];
 let ritmo=leggi('localStorage','sp2-ritmo')??0;if(!RITMI[ritmo]) ritmo=0;
 let cronaca={who:null,righe:[]};
+let prontoDa=0,leggeri=leggi('localStorage','sp2-leggeri'),aperturaFatta=false;
 let mostrati={}; // soldi visibili durante le animazioni
 let ultimoTurno=null,filtro='tutto',latenza=null,statViste=false;
 
@@ -161,8 +162,9 @@ function disegna(){
   $('#pausa').hidden=modo==='ospite'||!stato.players.some(p=>p.bot);
   if(!scena){
     try{
-      scena=creaScena($('#scena'),i=>scheda(i),{alHover:fumettoCasella,alPasso:()=>suoni.passo(),alRimbalzo:f=>suoni.rimbalzo(f)});
-      scena.onLibera(()=>segnaCamera(''));
+      scena=creaScena($('#scena'),{alTocco:tocco,alTieni:i=>{$('#sugg').hidden=true;scheda(i);},alHover:fumettoCasella,alPasso:()=>suoni.passo(),alRimbalzo:f=>suoni.rimbalzo(f),
+        alLento:()=>{if(leggeri===null){leggeri=true;scriviEffetti();}}});
+      scriviEffetti();
       scena.velocita(RITMI[ritmo].anim);
     }catch(e){console.error(e);avviso('Il tuo browser non riesce ad avviare la grafica 3D (WebGL).');return;}
   }
@@ -181,6 +183,8 @@ async function anima(){
         if(visto===0) scena.sincronizza({...s,dice:[3,4]});
         else scena.sincronizza(s);
         scena.panoramica();
+        /* solo a partita appena cominciata */
+        if(visto===0&&!aperturaFatta){aperturaFatta=true;striscione('Salaparuta','la festa comincia','#f2c14e',2600);await scena.apertura();}
       }
       const nuovi=s.ev.filter(e=>e.n>visto);visto=s.seq;
       if(nuovi.length){
@@ -195,6 +199,8 @@ async function anima(){
     mostrati=Object.fromEntries(stato.players.map(p=>[p.id,p.money]));
     scena.sincronizza(stato);
     if(stato.phase==='play'){
+      const chi=diTurno(stato);
+      if(chi.id!==ultimoTurno) striscione(chi.id===mioId?'Tocca a te':chi.name,chi.id===mioId?'':'è il suo turno',chi.color,1200);
       const t=diTurno(stato);scena.turno(t.id);scena.evidenzia(t.pos);
       if(t.id===mioId&&ultimoTurno!==mioId) suoni.turno();
       ultimoTurno=t.id;
@@ -202,9 +208,47 @@ async function anima(){
     }
   } finally{occupato=false;}
   if(stato.phase!=='play') scena.evidenzia(null);
+  prontoDa=performance.now();
   pannelloGiocatori();barra();proprieta();finestre();programmaBot();
   if(stato.phase==='end'&&!statViste){statViste=true;mostraStatistiche();}
 }
+/* grande scritta che attraversa lo schermo */
+let timerStriscia=null;
+function striscione(titolo,sotto,colore,ms=1500){
+  const e=$('#striscione');e.hidden=true;void e.offsetWidth;
+  e.style.setProperty('--colore',colore);e.style.setProperty('--durata',ms+'ms');
+  e.innerHTML=`<b>${esc(titolo)}</b>${sotto?`<span>${esc(sotto)}</span>`:''}`;e.hidden=false;
+  clearTimeout(timerStriscia);timerStriscia=setTimeout(()=>e.hidden=true,ms);
+}
+
+/* ---------- si gioca toccando lo schermo ---------- */
+function rapida(){
+  const s=stato,me=s&&byId(s,mioId);
+  if(!me||me.out||occupato) return null;
+  if(s.phase==='order') return s.pending.includes(mioId)&&!s.rolls[mioId]?{a:'tira',t:'Tocca per tirare i dadi'}:null;
+  if(s.phase!=='play'||diTurno(s).id!==mioId||inDebito(s)||s.auction) return null;
+  if(s.step==='roll') return {a:'tira',t:me.inJail?'Tocca per tentare il doppio':'Tocca per tirare i dadi'};
+  return s.step==='end'?{a:'fine',t:'Tocca per passare il turno'}:null;
+}
+function chiudiPannelli(){
+  const aperti=$('#lato').classList.contains('aperto')||!$('#opzioni').hidden;
+  $('#lato').classList.remove('aperto');$('#opzioni').hidden=true;
+  return aperti;
+}
+function agisci(){
+  const r=rapida();
+  /* un attimo di margine: un tocco di troppo non deve passare il turno */
+  if(!r||performance.now()-prontoDa<600) return !!r;
+  prontoDa=performance.now();$('#barra').innerHTML='';invia({a:r.a});return true;
+}
+function tocco(i){
+  $('#sugg').hidden=true;
+  if(chiudiPannelli()) return;
+  if(!agisci()&&i!==undefined) scheda(i);
+}
+addEventListener('keydown',e=>{
+  if((e.key===' '||e.key==='Enter')&&!finestra.open&&!$('#gioco').hidden&&!e.target.closest('button,input,select')){e.preventDefault();agisci();}
+});
 function fumettoCasella(i,x,y){
   const e=$('#sugg');
   if(i===undefined||!stato){e.hidden=true;return;}
@@ -233,11 +277,23 @@ async function evento(e,s){
   const chi=e.who===cronaca.who?'':p.name+': ';
   switch(e.t){
     case 'turno': break;
+    case 'distribuisci':{
+      const lista=s.order.flatMap(id=>(e.quote[id]||[]).map(i=>({i,colore:byId(s,id).color})));
+      /* in ordine di casella, cosi' le carte fanno il giro del tavolo */
+      lista.sort((a,b)=>a.i-b.i);
+      striscione('Si distribuisce','ognuno paga le sue proprietà','#f2c14e',2400);suoni.carta();
+      await scena.distribuzione(lista);
+      cronaca={who:s.order[0],righe:[]};
+      for(const id of s.order) racconta(`${byId(s,id).name}: ${e.quote[id].length} proprietà`);
+      for(const x of s.players) movimento(x.id,s,e.n);
+      await attendi(900);break;}
     case 'dadi':
       scena.turno(e.who);
       if(cronaca.who!==e.who||s.phase==='order') cronaca={who:e.who,righe:[]};
       racconta('Tira i dadi…');
-      await scena.lancia(e.d);await scena.somma(e.d);
+      await scena.lancia(e.d);
+      if(e.d[0]===e.d[1]){scena.doppio();striscione('Doppio!',`${e.d[0]} e ${e.d[1]}`,'#ffc400',1500);suoni.vittoria();}
+      await scena.somma(e.d);
       cronaca.righe.pop();
       racconta(`Fa ${e.d[0]} + ${e.d[1]} = ${e.d[0]+e.d[1]}${e.d[0]===e.d[1]?' · doppio!':''}`,'forte');
       await attendi(300);break;
@@ -245,20 +301,23 @@ async function evento(e,s){
       await scena.cammina(e.who,e.da,e.a,e.passo);
       racconta(chi+'Arriva in '+C[e.a].n,'forte');if(C[e.a].t==='tassa') suoni.tassa();await attendi(650);break;
     case 'arresto':
-      racconta(chi+'Va in prigione','meno');suoni.prigione();await scena.arresta(e.who);await attendi(600);break;
+      racconta(chi+'Va in prigione','meno');suoni.prigione();striscione('In prigione!',p.name,'#3b6bff',1800);await scena.arresta(e.who);await attendi(600);break;
     case 'carta':
       suoni.carta();
       await scena.carta(e.tipo,e.testo,(1900+e.testo.length*35)*RITMI[ritmo].lettura*RITMI[ritmo].anim);
       racconta((e.tipo==='paese'?'Cose di Paese: ':'Imprevisti: ')+e.testo);break;
     case 'soldi':
+      if(e.a&&byId(s,e.a)){suoni.monete(true);await scena.pagamento(e.who,e.a);}
       soldiVolanti(e.who,e.q);scena.soldi(e.who,e.q);suoni.monete(e.q>0);
       racconta(`${p.name} ${e.q>0?'incassa':'paga'} ${Math.abs(e.q)} €`,e.q>0?'piu':'meno');await attendi(800);break;
     case 'compra':
+      scena.sincronizza(s);suoni.acquisto();
+      striscione('Venduto!',p.name+' · '+C[e.i].n,p.color||'#f2c14e',1900);
+      await scena.acquisto(e.i,p.color);
       movimento(e.who,s,e.n);
-      scena.suCasella(e.i,5);scena.sincronizza(s);suoni.acquisto();
-      if(C[e.i].t==='strada') scena.suMappa(e.i);
       racconta(chi+'Compra '+C[e.i].n+' per '+C[e.i].p+' €','forte');
-      await fumetto('Venduto!',p.name+' compra '+C[e.i].n,1600);break;
+      if(C[e.i].t==='strada'){scena.suMappa(e.i);await attendi(1100);}
+      break;
     case 'casa': movimento(e.who,s,e.n);scena.suCasella(e.i,4.6);await scena.pausa(250);scena.sincronizza(s);suoni.costruzione();
       racconta(chi+'Lavori in '+C[e.i].n);await scena.costruzione(e.i);await attendi(400);break;
     case 'nota': for(const x of s.players) movimento(x.id,s,e.n);racconta(e.testo);await attendi(550);break;
@@ -269,7 +328,7 @@ async function evento(e,s){
       scena.suCasella(20,4.8);racconta(`${p.name} trova ${e.q} € per terra`,'piu');
       await fumetto('Che fortuna!',`${p.name} trova ${e.q} € per terra e se li intasca.`,1900);scena.mostraSoldi(0);break;
     case 'fallito': racconta(p.name+' fallisce','meno');await fumetto('Fallimento',p.name+' lascia il paese in bancarotta.',1800);break;
-    case 'vittoria': scena.panoramica();suoni.vittoria();await fumetto('Fine partita',p.name+' è il padrone di Salaparuta!',3200);break;
+    case 'vittoria': suoni.vittoria();striscione(p.name,'è il padrone di Salaparuta',p.color||'#f2c14e',6000);await scena.trionfo();break;
   }
 }
 /* soldi spesi o presi senza un evento proprio (acquisti, case, ipoteche, scambi) */
@@ -306,7 +365,6 @@ function barra(){
   let testo='',az='';
   if(s.phase==='order'){
     testo='<b>Chi fa il numero più alto inizia.</b><br>'+s.pending.map(id=>esc(byId(s,id).name)+': '+(s.rolls[id]||'…')).join(' · ');
-    if(s.pending.includes(mioId)&&!s.rolls[mioId]) az=btn('tira','Tira i dadi');
   } else if(s.phase==='end'){
     testo='<b>'+esc(vivi(s)[0]?.name||'')+'</b> è il padrone di Salaparuta!';az=btn('esci','Nuova partita')+'<button data-stat>Statistiche</button>';
   } else {
@@ -321,16 +379,18 @@ function barra(){
       if(dentro) az+=[1,10,50].map(v=>btn('offri','+'+v+' €',`data-v="${v}" ${a.bid+v>me.money?'disabled':''}`)).join('')+btn('lascia','Lascio','',false);
     } else if(mio&&!debito){
       if(s.step==='roll'){
-        az=btn('tira',me.inJail?'Tenta il doppio':'Tira i dadi');
         if(me.inJail) az+=btn('cauzione','Paga 50 €',me.money<50?'disabled':'',false)+(me.cards?btn('carta','Usa la carta','',false):'');
       } else if(s.step==='buy'){
         const c=C[me.pos];testo+=`<br><b>${esc(c.n)}</b> è libera.`;
         az=btn('compra','Compra per '+c.p+' €',me.money<c.p?'disabled':'')+btn('asta',"Manda all'asta",'',false)+`<button data-casella="${me.pos}">Scheda</button>`;
-      } else az=btn('fine','Passa il turno');
+      }
     }
-    testo+=`<br><small>${esc(s.log.find(r=>!r.startsWith('Tocca a'))||'')}</small>`;
   }
-  $('#barra').innerHTML=`<div>${testo}</div>${az?`<div class="azioni">${az}</div>`:''}`;
+  const r=rapida();
+  /* se basta un tocco, resta solo un suggerimento che non ruba spazio */
+  const semplice=r&&!az&&s.phase!=='end';
+  $('#barra').className=semplice||(!az&&s.phase==='play'&&!s.auction&&me.money>=0)?'sottile':'';
+  $('#barra').innerHTML=r?`<div class="tocca">${r.t}</div>${az?`<div class="azioni">${az}</div>`:''}`:`<div>${testo}</div>${az?`<div class="azioni">${az}</div>`:''}`;
 }
 const genere=t=>/pesca:/.test(t)?'carte':/compra|asta|costruisce|scambio|Affare|ipoteca|riscatta|vende/i.test(t)?'affari':/€|rosso|fallito/.test(t)?'soldi':'altro';
 function proprieta(){
@@ -439,14 +499,16 @@ document.addEventListener('click',e=>{
   const c=e.target.closest('[data-casella]');
   if(c) scheda(+c.dataset.casella);
 });
-function segnaCamera(m){document.querySelectorAll('[data-cam]').forEach(x=>x.classList.toggle('attiva',x.dataset.cam===m));}
-document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{scena?.impostaModo(b.dataset.cam);segnaCamera(b.dataset.cam);});
+$('#ingranaggio').onclick=()=>{$('#lato').classList.remove('aperto');$('#opzioni').hidden=!$('#opzioni').hidden;};
+$('#raddrizza').onclick=()=>{scena?.raddrizza();$('#opzioni').hidden=true;};
+function scriviEffetti(){$('#effetti').textContent='Effetti: '+(leggeri?'leggeri':'pieni');scena?.qualita(!!leggeri);}
+$('#effetti').onclick=()=>{leggeri=!leggeri;salva('localStorage','sp2-leggeri',leggeri);scriviEffetti();};
 const scriviRitmo=()=>$('#veloce').textContent='Ritmo: '+RITMI[ritmo].nome;
 scriviRitmo();$('#veloce').onclick=()=>{ritmo=(ritmo+1)%RITMI.length;salva('localStorage','sp2-ritmo',ritmo);scena?.velocita(RITMI[ritmo].anim);scriviRitmo();programmaBot();};
 $('#pausa').onclick=()=>{inPausa=!inPausa;$('#pausa').textContent=inPausa?'Riprendi':'Pausa';$('#pausa').classList.toggle('attiva',inPausa);inPausa?clearTimeout(timerBot):programmaBot();};
 const scriviMuto=()=>$('#muto').textContent=eMuto()?'Audio no':'Audio sì';
 scriviMuto();$('#muto').onclick=()=>{cambiaMuto();scriviMuto();};
-$('#apri-lato').onclick=()=>$('#lato').classList.toggle('aperto');
+$('#apri-lato').onclick=()=>{$('#opzioni').hidden=true;$('#lato').classList.toggle('aperto');};
 $('#chiudi-lato').onclick=()=>$('#lato').classList.remove('aperto');
 $('#scambia').onclick=()=>formScambio();
 

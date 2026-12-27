@@ -1,5 +1,5 @@
-import {PEDINE,NOMI_PEDINE,COLORI,COSTO_CASA,C,MAZZI,MAX_CASE,MAX_ALBERGHI,PERSI_IN_PIAZZA,PROFILI} from './data.js?v=9';
-import {registro,fotografa} from './statistiche.js?v=9';
+import {PEDINE,NOMI_PEDINE,COLORI,COSTO_CASA,C,MAZZI,MAX_CASE,MAX_ALBERGHI,PERSI_IN_PIAZZA,PROFILI,INIZIALI,RESTO_MINIMO} from './data.js?v=10';
+import {registro,fotografa} from './statistiche.js?v=10';
 /* Regole del gioco. azione() e' l'unico punto che modifica la partita. */
 const dado=()=>1+Math.floor(Math.random()*6);
 export const vivi=s=>s.players.filter(p=>!p.out);
@@ -29,7 +29,7 @@ export function aggiungi(s,id,name,pawn,bot){
 }
 function paga(s,p,quanto,a){
   p.money-=quanto;
-  ev(s,{t:'soldi',who:p.id,q:-quanto});
+  ev(s,{t:'soldi',who:p.id,q:-quanto,a:a?a.id:undefined});
   if(a) ev(s,{t:'soldi',who:a.id,q:quanto});
   if(a) a.money+=quanto;
   if(p.money<0){p.cred=a?a.id:null;scrivi(s,p.name+' è in rosso: deve vendere, ipotecare o dichiarare fallimento.');}
@@ -249,6 +249,33 @@ export function azione(s,id,m,isHost){
     } break;
   }
 }
+/* Come nel gioco originale: qualche proprieta' a testa, pagata al prezzo di listino.
+   Si estrae finche' nessuno ha un colore intero, a tutti restano dei contanti
+   e le spese sono simili; se non riesce si tiene il tentativo piu' equilibrato. */
+function distribuisci(s){
+  const quanti=INIZIALI[s.order.length];if(!quanti) return;
+  const tutte=C.map((c,i)=>c.p?i:-1).filter(i=>i>=0);
+  let meglio=null;
+  for(let prova=0;prova<600;prova++){
+    const d=[...tutte];
+    for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]];}
+    const mani=s.order.map((id,k)=>d.slice(k*quanti,(k+1)*quanti));
+    const spese=mani.map(m=>m.reduce((t,i)=>t+C[i].p,0));
+    const intero=mani.some(m=>m.some(i=>C[i].t==='strada'&&gruppo(C[i].g).every(j=>m.includes(j))));
+    const troppo=Math.max(0,Math.max(...spese)-(1500-RESTO_MINIMO)),scarto=Math.max(...spese)-Math.min(...spese);
+    const voto=troppo*10+scarto+(intero?5000:0);
+    if(!meglio||voto<meglio.voto) meglio={voto,mani,spese};
+    if(!troppo&&!intero&&scarto<=250) break;
+  }
+  const quote={};
+  s.order.forEach((id,k)=>{
+    quote[id]=meglio.mani[k].sort((a,b)=>a-b);
+    for(const i of quote[id]) s.props[i]={owner:id,houses:0,mort:false};
+    byId(s,id).money-=meglio.spese[k];
+  });
+  ev(s,{t:'distribuisci',quote});
+  s.order.forEach((id,k)=>scrivi(s,byId(s,id).name+' riceve '+quanti+' proprietà e paga '+meglio.spese[k]+' €.'));
+}
 function chiudiOrdine(s){
   if(!s.pending.every(x=>s.rolls[x])) return;
   const max=Math.max(...s.pending.map(x=>s.rolls[x]));
@@ -258,6 +285,6 @@ function chiudiOrdine(s){
     scrivi(s,'Pareggio a '+max+'! Ritirano: '+primi.map(x=>byId(s,x).name).join(', ')+'.');return;
   }
   const ids=s.players.map(x=>x.id),k=ids.indexOf(primi[0]);
-  s.order=ids.slice(k).concat(ids.slice(0,k));fotografa(s);s.turn=0;s.phase='play';s.step='roll';
+  s.order=ids.slice(k).concat(ids.slice(0,k));distribuisci(s);fotografa(s);s.turn=0;s.phase='play';s.step='roll';
   scrivi(s,'Inizia '+byId(s,primi[0]).name+'!');
 }
