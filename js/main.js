@@ -1,12 +1,12 @@
 /* Menu, interfaccia di gioco e collegamento fra regole, scena 3D, rete e bot. */
-import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=7';
-import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=7';
-import {mossaBot} from './bot.js?v=7';
-import {creaScena} from './scene.js?v=7';
-import {miniature} from './pawns.js?v=7';
-import {ospita,entra,codiceNuovo} from './net.js?v=7';
-import {suoni,eMuto,cambiaMuto} from './audio.js?v=7';
-import {patrimonio,riepilogo} from './statistiche.js?v=7';
+import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=8';
+import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=8';
+import {mossaBot} from './bot.js?v=8';
+import {creaScena} from './scene.js?v=8';
+import {miniature} from './pawns.js?v=8';
+import {ospita,entra,codiceNuovo} from './net.js?v=8';
+import {suoni,eMuto,cambiaMuto} from './audio.js?v=8';
+import {patrimonio,riepilogo} from './statistiche.js?v=8';
 
 const $=q=>document.querySelector(q);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -17,11 +17,18 @@ const togli=(st,k)=>{try{window[st].removeItem(k)}catch(e){}};
 let mioId=leggi('sessionStorage','sp2-id');
 if(!mioId){mioId=Math.random().toString(36).slice(2,11);salva('sessionStorage','sp2-id',mioId);}
 let stato=null,modo=null,server=null,client=null,scena=null;
-let visto=null,occupato=false,inAttesa=false,timerBot=null,velocita=1;
+let visto=null,occupato=false,inAttesa=false,timerBot=null,inPausa=false;
+/* ritmo di gioco: anim = velocita' delle animazioni, lettura = tempo per leggere, bot = pausa prima di ogni mossa */
+const RITMI=[{nome:'calmo',anim:.8,lettura:1.5,bot:1700},{nome:'normale',anim:1.2,lettura:1,bot:900},{nome:'svelto',anim:2.6,lettura:.7,bot:350}];
+let ritmo=leggi('localStorage','sp2-ritmo')??0;if(!RITMI[ritmo]) ritmo=0;
+let cronaca={who:null,righe:[]};
 let mostrati={}; // soldi visibili durante le animazioni
 let ultimoTurno=null,filtro='tutto',latenza=null,statViste=false;
 
 function avviso(t){$('#avviso').hidden=!t;$('#avviso').textContent=t||'';}
+
+/* i font servono anche alle scritte disegnate sul tavolo */
+await Promise.race([Promise.all(['600 40px Jost','italic 900 40px "Bodoni Moda"','italic 700 40px "Bodoni Moda"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
 
 /* ---------- menu ---------- */
 const COLORE_MENU='#b9532f';
@@ -127,11 +134,12 @@ function cambiato(){
 /* i bot giocano solo sul dispositivo che tiene la partita, dopo le animazioni */
 function programmaBot(){
   clearTimeout(timerBot);
-  if(modo==='ospite'||!stato||occupato) return;
+  if(modo==='ospite'||!stato||occupato||inPausa) return;
   const x=mossaBot(stato);if(!x) return;
-  const attesa=(stato.auction?600:x.m.a==='tira'||x.m.a==='fine'?800:550)/velocita;
+  /* prima di passare il turno si lascia il tempo di leggere cos'e' successo */
+  const attesa=RITMI[ritmo].bot*(stato.auction?.6:x.m.a==='fine'?1.6:1);
   timerBot=setTimeout(()=>{
-    if(occupato) return;
+    if(occupato||inPausa) return;
     const y=mossaBot(stato);if(!y) return;
     azione(stato,y.id,y.m,false);cambiato();
   },attesa);
@@ -150,11 +158,12 @@ function disegna(){
     $('#attesa').hidden=modo==='host';
     return;
   }
+  $('#pausa').hidden=modo==='ospite'||!stato.players.some(p=>p.bot);
   if(!scena){
     try{
       scena=creaScena($('#scena'),i=>scheda(i),{alHover:fumettoCasella,alPasso:()=>suoni.passo(),alRimbalzo:f=>suoni.rimbalzo(f)});
       scena.onLibera(()=>segnaCamera(''));
-      scena.velocita(velocita);
+      scena.velocita(RITMI[ritmo].anim);
     }catch(e){console.error(e);avviso('Il tuo browser non riesce ad avviare la grafica 3D (WebGL).');return;}
   }
   anima();
@@ -176,9 +185,10 @@ async function anima(){
       const nuovi=s.ev.filter(e=>e.n>visto);visto=s.seq;
       if(nuovi.length){
         $('#barra').innerHTML='';
-        pannelloGiocatori();
+        pannelloGiocatori();$('#gioco').classList.add('anima');
         for(const e of nuovi) await evento(e,s);
-        $('#fumetto').hidden=true;
+        scena.panoramica(); // finite le animazioni si torna a vedere il tavolo
+        $('#fumetto').hidden=true;$('#gioco').classList.remove('anima');
       }
     }while(inAttesa);
     mostrati=Object.fromEntries(stato.players.map(p=>[p.id,p.money]));
@@ -205,39 +215,57 @@ function fumettoCasella(i,x,y){
 function fumetto(titolo,testo,ms){
   const f=$('#fumetto');f.hidden=true;void f.offsetWidth;
   f.innerHTML=`<small>${esc(titolo)}</small>${esc(testo)}`;f.hidden=false;
-  return scena.pausa(ms).then(()=>f.hidden=true);
+  return attendi(ms).then(()=>f.hidden=true);
 }
-const dice=t=>$('#barra').innerHTML=`<div><b>${esc(t)}</b></div>`;
+/* tempo per leggere: segue il ritmo scelto, non la velocita' delle animazioni */
+const attendi=ms=>scena.pausa(ms*RITMI[ritmo].lettura*RITMI[ritmo].anim);
+/* riquadro "cosa sta succedendo": resta finche' non tira il giocatore dopo */
+function disegnaCronaca(){
+  const e=$('#cronaca'),p=stato&&byId(stato,cronaca.who);
+  e.hidden=!p||!cronaca.righe.length;if(e.hidden) return;
+  e.style.setProperty('--colore',p.color);
+  e.innerHTML=`<header>${figura(p.pawn)}<div><small>${p.id===mioId?'Il tuo turno':'Turno di'}</small><b>${esc(p.name)}</b></div></header><ol>${cronaca.righe.slice(-6).map(r=>`<li class="${r.c}">${esc(r.t)}</li>`).join('')}</ol>`;
+}
+function racconta(t,c=''){cronaca.righe.push({t,c});disegnaCronaca();}
 async function evento(e,s){
   const p=byId(s,e.who)||{name:''};
+  const chi=e.who===cronaca.who?'':p.name+': ';
   switch(e.t){
     case 'turno': break;
     case 'dadi':
-      scena.turno(e.who);scena.suDadi();dice(p.name+' tira i dadi…');
+      scena.turno(e.who);scena.suDadi();
+      if(cronaca.who!==e.who||s.phase==='order') cronaca={who:e.who,righe:[]};
+      racconta('Tira i dadi…');
       await scena.lancia(e.d);
-      dice(`${p.name}: ${e.d[0]} + ${e.d[1]} = ${e.d[0]+e.d[1]}${e.d[0]===e.d[1]?' · doppio!':''}`);
-      await scena.pausa(650);break;
+      cronaca.righe.pop();
+      racconta(`Fa ${e.d[0]} + ${e.d[1]} = ${e.d[0]+e.d[1]}${e.d[0]===e.d[1]?' · doppio!':''}`,'forte');
+      await attendi(700);break;
     case 'muovi':
-      dice(p.name+' va verso '+C[e.a].n);await scena.cammina(e.who,e.da,e.a,e.passo);
-      dice(p.name+' è in '+C[e.a].n);if(C[e.a].t==='tassa') suoni.tassa();await scena.pausa(500);break;
+      await scena.cammina(e.who,e.da,e.a,e.passo);
+      racconta(chi+'Arriva in '+C[e.a].n,'forte');if(C[e.a].t==='tassa') suoni.tassa();await attendi(650);break;
     case 'arresto':
-      dice(p.name+' va in prigione!');suoni.prigione();await scena.arresta(e.who);await scena.pausa(400);break;
+      racconta(chi+'Va in prigione','meno');suoni.prigione();await scena.arresta(e.who);await attendi(600);break;
     case 'carta':
-      suoni.carta();
+      suoni.carta();racconta((e.tipo==='paese'?'Cose di Paese: ':'Imprevisti: ')+e.testo);
       await fumetto(e.tipo==='paese'?'Cose di Paese':'Imprevisti',e.testo,2400);break;
-    case 'soldi': soldiVolanti(e.who,e.q);suoni.monete(e.q>0);await scena.pausa(250);break;
+    case 'soldi':
+      soldiVolanti(e.who,e.q);suoni.monete(e.q>0);
+      racconta(`${p.name} ${e.q>0?'incassa':'paga'} ${Math.abs(e.q)} €`,e.q>0?'piu':'meno');await attendi(450);break;
     case 'compra':
       scena.suCasella(e.i,5);scena.sincronizza(s);suoni.acquisto();
       if(C[e.i].t==='strada') scena.suMappa(e.i);
-      await fumetto('Venduto!',p.name+' compra '+C[e.i].n,1500);break;
-    case 'casa': scena.suCasella(e.i,4.6);await scena.pausa(250);scena.sincronizza(s);suoni.costruzione();await scena.costruzione(e.i);await scena.pausa(300);break;
+      racconta(chi+'Compra '+C[e.i].n+' per '+C[e.i].p+' €','forte');
+      await fumetto('Venduto!',p.name+' compra '+C[e.i].n,1600);break;
+    case 'casa': scena.suCasella(e.i,4.6);await scena.pausa(250);scena.sincronizza(s);suoni.costruzione();
+      racconta(chi+'Lavori in '+C[e.i].n);await scena.costruzione(e.i);await attendi(400);break;
+    case 'nota': racconta(e.testo);await attendi(550);break;
     case 'persi':
-      scena.suCasella(20,4.8);scena.mostraSoldi(e.q);
+      scena.suCasella(20,4.8);scena.mostraSoldi(e.q);racconta(`${p.name} perde ${e.q} € in piazza`,'meno');
       await fumetto('Piazza Mercato',`${p.name} si è perso ${e.q} € camminando per la piazza!`,1900);break;
     case 'trovati':
-      scena.suCasella(20,4.8);
+      scena.suCasella(20,4.8);racconta(`${p.name} trova ${e.q} € per terra`,'piu');
       await fumetto('Che fortuna!',`${p.name} trova ${e.q} € per terra e se li intasca.`,1900);scena.mostraSoldi(0);break;
-    case 'fallito': await fumetto('Fallimento',p.name+' lascia il paese in bancarotta.',1800);break;
+    case 'fallito': racconta(p.name+' fallisce','meno');await fumetto('Fallimento',p.name+' lascia il paese in bancarotta.',1800);break;
     case 'vittoria': scena.panoramica();suoni.vittoria();await fumetto('Fine partita',p.name+' è il padrone di Salaparuta!',3200);break;
   }
 }
@@ -246,7 +274,7 @@ function soldiVolanti(id,q){
   const r=document.querySelector(`#giocatori [data-g="${CSS.escape(id)}"] .soldi`);if(!r) return;
   r.textContent=mostrati[id]+' €';
   const b=r.getBoundingClientRect(),v=document.createElement('div');
-  v.className='volo';v.textContent=(q>0?'+':'')+q+' €';v.style.color=q>0?'#1d7a3a':'#b3261e';
+  v.className='volo';v.textContent=(q>0?'+':'')+q+' €';v.style.color=q>0?'#a8e6a1':'#ffb09a';
   v.style.left=b.right+8+'px';v.style.top=b.top+'px';document.body.append(v);setTimeout(()=>v.remove(),1400);
 }
 function riga(p){
@@ -404,7 +432,9 @@ document.addEventListener('click',e=>{
 });
 function segnaCamera(m){document.querySelectorAll('[data-cam]').forEach(x=>x.classList.toggle('attiva',x.dataset.cam===m));}
 document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>{scena?.impostaModo(b.dataset.cam);segnaCamera(b.dataset.cam);});
-$('#veloce').onclick=()=>{velocita=velocita===1?2:velocita===2?4:1;scena?.velocita(velocita);$('#veloce').textContent='Vel. '+velocita+'×';};
+const scriviRitmo=()=>$('#veloce').textContent='Ritmo: '+RITMI[ritmo].nome;
+scriviRitmo();$('#veloce').onclick=()=>{ritmo=(ritmo+1)%RITMI.length;salva('localStorage','sp2-ritmo',ritmo);scena?.velocita(RITMI[ritmo].anim);scriviRitmo();programmaBot();};
+$('#pausa').onclick=()=>{inPausa=!inPausa;$('#pausa').textContent=inPausa?'Riprendi':'Pausa';$('#pausa').classList.toggle('attiva',inPausa);inPausa?clearTimeout(timerBot):programmaBot();};
 const scriviMuto=()=>$('#muto').textContent=eMuto()?'Audio no':'Audio sì';
 scriviMuto();$('#muto').onclick=()=>{cambiaMuto();scriviMuto();};
 $('#apri-lato').onclick=()=>$('#lato').classList.toggle('aperto');

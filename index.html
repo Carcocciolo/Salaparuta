@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Salaparuta · il gioco</title>
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 
@@ -48,12 +48,14 @@
 
 <main id="gioco" hidden>
   <div id="scena"></div>
+  <section id="cronaca" aria-live="polite" hidden></section>
   <aside id="giocatori"></aside>
   <div id="strumenti">
     <button data-cam="auto" class="attiva" title="La telecamera segue l'azione">Segui</button>
     <button data-cam="alto" title="Tutto il tabellone dall'alto">Alto</button>
     <button data-cam="paese" title="La mappa di Salaparuta">Paese</button>
-    <button id="veloce" title="Velocità delle animazioni">Vel. 1×</button>
+    <button id="veloce" title="Quanto va veloce la partita">Ritmo: calmo</button>
+    <button id="pausa" title="Ferma i bot">Pausa</button>
     <button id="muto" title="Suoni">Audio sì</button>
     <span id="segnale" title="Ritardo del collegamento" hidden></span>
     <button id="apri-lato">Proprietà</button>
@@ -75,6 +77,6 @@
 <div id="avviso" role="status" hidden></div>
 
 <script src="lib/peerjs.min.js"></script>
-<script type="module" src="js/main.js?v=7"></script>
+<script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>

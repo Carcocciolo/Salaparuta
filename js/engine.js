@@ -1,5 +1,5 @@
-import {PEDINE,NOMI_PEDINE,COLORI,COSTO_CASA,C,MAZZI,MAX_CASE,MAX_ALBERGHI,PERSI_IN_PIAZZA,PROFILI} from './data.js?v=7';
-import {registro,fotografa} from './statistiche.js?v=7';
+import {PEDINE,NOMI_PEDINE,COLORI,COSTO_CASA,C,MAZZI,MAX_CASE,MAX_ALBERGHI,PERSI_IN_PIAZZA,PROFILI} from './data.js?v=8';
+import {registro,fotografa} from './statistiche.js?v=8';
 /* Regole del gioco. azione() e' l'unico punto che modifica la partita. */
 const dado=()=>1+Math.floor(Math.random()*6);
 export const vivi=s=>s.players.filter(p=>!p.out);
@@ -9,6 +9,8 @@ const ev=(s,o)=>{o.n=++s.seq;s.ev.push(o);if(s.ev.length>80)s.ev.shift();};
 function incassa(s,p,q){p.money+=q;ev(s,{t:'soldi',who:p.id,q});}
 export function edifici(s){let case_=0,alberghi=0;for(const pr of Object.values(s.props)) pr.houses===5?alberghi++:case_+=pr.houses;return {case:MAX_CASE-case_,alberghi:MAX_ALBERGHI-alberghi};}
 const scrivi=(s,t)=>{s.log.unshift(t);s.log.length=Math.min(s.log.length,60);};
+/* riga di cronaca che va anche mostrata a tutti mentre si gioca */
+const nota=(s,p,t)=>{scrivi(s,t);ev(s,{t:'nota',who:p.id,testo:t});};
 export const gruppo=g=>C.map((c,i)=>c.g===g?i:-1).filter(i=>i>=0);
 export const haTutto=(s,id,g)=>gruppo(g).every(i=>s.props[i]&&s.props[i].owner===id);
 export const inDebito=s=>vivi(s).find(p=>p.money<0);
@@ -144,7 +146,7 @@ function chiudiAsta(s){
     const w=byId(s,a.lead);w.money-=a.bid;s.props[a.i]={owner:w.id,houses:0,mort:false};
     ev(s,{t:'compra',who:w.id,i:a.i});
     scrivi(s,w.name+' vince l\'asta: '+C[a.i].n+' per '+a.bid+' €.');
-  } else scrivi(s,'Nessuna offerta per '+C[a.i].n+'.');
+  } else nota(s,diTurno(s),'Nessuna offerta per '+C[a.i].n+'.');
   s.auction=null;dopoAcquisto(s);
 }
 export function puoCostruire(s,id,i){
@@ -200,18 +202,18 @@ export function azione(s,id,m,isHost){
         scrivi(s,p.name+' compra '+C[p.pos].n+'.');dopoAcquisto(s);
       } break;
     case 'asta':
-      if(mio&&s.step==='buy'){s.auction={i:p.pos,bid:0,lead:null,active:vivi(s).map(x=>x.id)};s.step='auction';scrivi(s,'All\'asta: '+C[p.pos].n+'.');} break;
+      if(mio&&s.step==='buy'){s.auction={i:p.pos,bid:0,lead:null,active:vivi(s).map(x=>x.id)};s.step='auction';nota(s,p,'All\'asta: '+C[p.pos].n+'.');} break;
     case 'offri': {
       const a=s.auction;
-      if(a&&a.active.includes(id)&&a.lead!==id&&[1,10,50].includes(m.v)&&a.bid+m.v<=p.money){a.bid+=m.v;a.lead=id;scrivi(s,p.name+' offre '+a.bid+' €.');chiudiAsta(s);}
+      if(a&&a.active.includes(id)&&a.lead!==id&&[1,10,50].includes(m.v)&&a.bid+m.v<=p.money){a.bid+=m.v;a.lead=id;nota(s,p,p.name+' offre '+a.bid+' €.');chiudiAsta(s);}
     } break;
     case 'lascia':
       if(s.auction&&s.auction.lead!==id){s.auction.active=s.auction.active.filter(x=>x!==id);chiudiAsta(s);} break;
     case 'fine': if(mio&&s.step==='end'&&!inDebito(s)) prossimo(s); break;
     case 'cauzione':
-      if(mio&&p.inJail&&s.step==='roll'&&p.money>=50){p.money-=50;p.inJail=false;p.jail=0;scrivi(s,p.name+' paga la cauzione.');} break;
+      if(mio&&p.inJail&&s.step==='roll'&&p.money>=50){p.money-=50;p.inJail=false;p.jail=0;nota(s,p,p.name+' paga la cauzione.');} break;
     case 'carta':
-      if(mio&&p.inJail&&s.step==='roll'&&p.cards>0){p.cards--;p.inJail=false;p.jail=0;scrivi(s,p.name+' usa la carta ed esce.');} break;
+      if(mio&&p.inJail&&s.step==='roll'&&p.cards>0){p.cards--;p.inJail=false;p.jail=0;nota(s,p,p.name+' usa la carta ed esce.');} break;
     case 'costruisci':
       if(!s.auction&&puoCostruire(s,id,i)){pr.houses++;p.money-=COSTO_CASA[C[i].g];ev(s,{t:'casa',who:id,i});scrivi(s,p.name+' costruisce in '+C[i].n+'.');} break;
     case 'demolisci':
@@ -219,19 +221,19 @@ export function azione(s,id,m,isHost){
         if(pr.houses===5&&edifici(s).case<4){
           /* mancano le case per scomporre l'albergo: si vende tutto il colore */
           for(const j of gruppo(C[i].g)){const x=s.props[j];if(x&&x.houses){p.money+=x.houses*COSTO_CASA[C[i].g]/2;x.houses=0;}}
-          scrivi(s,p.name+' non ha case disponibili: vende tutti gli edifici del colore.');
-        } else {pr.houses--;p.money+=COSTO_CASA[C[i].g]/2;scrivi(s,p.name+' vende un edificio in '+C[i].n+'.');}
+          nota(s,p,p.name+' non ha case disponibili: vende tutti gli edifici del colore.');
+        } else {pr.houses--;p.money+=COSTO_CASA[C[i].g]/2;nota(s,p,p.name+' vende un edificio in '+C[i].n+'.');}
         ev(s,{t:'casa',who:id,i});
       } break;
     case 'ipoteca':
-      if(pr&&pr.owner===id&&!pr.mort&&senzaCase(s,i)){pr.mort=true;p.money+=C[i].p/2;scrivi(s,p.name+' ipoteca '+C[i].n+'.');} break;
+      if(pr&&pr.owner===id&&!pr.mort&&senzaCase(s,i)){pr.mort=true;p.money+=C[i].p/2;nota(s,p,p.name+' ipoteca '+C[i].n+'.');} break;
     case 'riscatta': {
-      if(pr&&pr.owner===id&&pr.mort){const q=Math.ceil(C[i].p*11/20);if(p.money>=q){p.money-=q;pr.mort=false;scrivi(s,p.name+' riscatta '+C[i].n+'.');}}
+      if(pr&&pr.owner===id&&pr.mort){const q=Math.ceil(C[i].p*11/20);if(p.money>=q){p.money-=q;pr.mort=false;nota(s,p,p.name+' riscatta '+C[i].n+'.');}}
     } break;
     case 'fallisci': if(p.money<0) fallisci(s,p); break;
     case 'proponi': {
       const t={from:id,to:m.to,give:m.give,get:m.get,moneyGive:m.moneyGive,moneyGet:m.moneyGet};
-      if(!s.trade&&!s.auction&&scambioValido(s,t)){s.trade=t;scrivi(s,p.name+' propone uno scambio a '+byId(s,m.to).name+'.');}
+      if(!s.trade&&!s.auction&&scambioValido(s,t)){s.trade=t;nota(s,p,p.name+' propone uno scambio a '+byId(s,m.to).name+'.');}
     } break;
     case 'rispondi': {
       const t=s.trade;if(!t) break;
@@ -241,8 +243,8 @@ export function azione(s,id,m,isHost){
         const a=byId(s,t.from);
         t.give.forEach(j=>s.props[j].owner=t.to);t.get.forEach(j=>s.props[j].owner=t.from);
         a.money+=t.moneyGet-t.moneyGive;p.money+=t.moneyGive-t.moneyGet;
-        scrivi(s,'Affare fatto tra '+a.name+' e '+p.name+'.');
-      } else scrivi(s,p.name+' rifiuta lo scambio.');
+        nota(s,p,'Affare fatto tra '+a.name+' e '+p.name+'.');
+      } else nota(s,p,p.name+' rifiuta lo scambio.');
       s.trade=null;
     } break;
   }

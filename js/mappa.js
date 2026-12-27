@@ -1,9 +1,9 @@
 /* La mappa 3D di Salaparuta al centro del tabellone, con strade ed edifici veri
    (contributori OpenStreetMap). Il nord e' a destra, cosi' il paese riempie il tavolo. */
 import * as THREE from '../lib/three.module.min.js';
-import {C} from './data.js?v=7';
-import DATI from './mappa-dati.js?v=7';
-import {tela,mat,cil,cono,box,compatta} from './modelli.js?v=7';
+import {C} from './data.js?v=8';
+import DATI from './mappa-dati.js?v=8';
+import {tela,mat,cil,cono,box,compatta} from './modelli.js?v=8';
 
 /* riquadro del tavolo occupato dalla mappa */
 export const AREA={x0:-4.8,x1:4.8,z0:-4.82,z1:2.08};
@@ -32,16 +32,16 @@ export function creaMappa(scena){
   const LA=AREA.x1-AREA.x0,AL=AREA.z1-AREA.z0,PX=2048/LA;
   const suolo=tela(2048,Math.round(AL*PX),(x,W,H)=>{
     const P=([a,b])=>[(a-AREA.x0)*PX,(b-AREA.z0)*PX];
-    x.fillStyle='#bfe36a';x.fillRect(0,0,W,H);
-    for(let k=0;k<1400;k++){x.fillStyle=['#aeda55','#cfea7e','#e6d768'][k%3];x.fillRect((k*397)%W,(k*631)%H,26,14);}
-    const COL={grass:'#7fd13b',park:'#35c759',wood:'#1f9d4a',vineyard:'#c9b23a',meadow:'#8fdd4a',water:'#2fc4ff',square:'#f4e2bd',pitch:'#ff9d5c',playground:'#ffc14d',residential:'#efe2c4',retail:'#ffd9a8',religious:'#f4e2bd',military:'#cfd8ee'};
+    x.fillStyle='#efe6cf';x.fillRect(0,0,W,H);
+    for(let k=0;k<1400;k++){x.fillStyle=['#e6dcc0','#f5eedb','#dfe0b4'][k%3];x.fillRect((k*397)%W,(k*631)%H,26,14);}
+    const COL={grass:'#b5cf7c',park:'#8fbf6a',wood:'#5f9a55',vineyard:'#cdbd6c',meadow:'#c2d587',water:'#7fc4d8',square:'#f7ecd2',pitch:'#e09a6a',playground:'#e9bc6f',residential:'#e6d9ba',retail:'#eccfa6',religious:'#f7ecd2',military:'#cfd0dc'};
     const ordine=['residential','vineyard','meadow','grass','park','wood','retail','religious','military','square','pitch','playground','water'];
     for(const uso of ordine) for(const [u,l] of DATI.terreni){
       if(u!==uso) continue;
       x.fillStyle=COL[u];x.beginPath();conv(l).forEach((p,k)=>x[k?'lineTo':'moveTo'](...P(p)));x.fill();
     }
     x.lineJoin=x.lineCap='round';
-    for(const [colore,extra] of [['#3b3f5c',5],['#fff6df',0]]){
+    for(const [colore,extra] of [['#6b6257',5],['#fffcf2',0]]){
       x.strokeStyle=colore;
       for(const s of strade){
         x.lineWidth=[5,13,19][s.cl]+extra;x.beginPath();
@@ -49,8 +49,8 @@ export function creaMappa(scena){
       }
     }
     /* freccia del nord */
-    x.save();x.translate(W-90,H-80);x.fillStyle='#14102b';x.beginPath();x.moveTo(55,0);x.lineTo(5,-28);x.lineTo(5,28);x.fill();
-    x.font='800 52px Georgia,serif';x.textAlign='center';x.textBaseline='middle';x.fillText('N',-28,2);x.restore();
+    x.save();x.translate(W-90,H-80);x.fillStyle='#1d1b2e';x.beginPath();x.moveTo(55,0);x.lineTo(5,-28);x.lineTo(5,28);x.fill();
+    x.font='700 56px Jost,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('N',-28,2);x.restore();
   });
   const piano=new THREE.Mesh(new THREE.PlaneGeometry(LA,AL),new THREE.MeshStandardMaterial({map:suolo,roughness:.95}));
   piano.rotation.x=-Math.PI/2;piano.position.set(cx,SUOLO,cz);piano.receiveShadow=true;mappa.add(piano);
@@ -118,7 +118,7 @@ export function creaMappa(scena){
   }
   function etichetta(testo,x,z,ang,y,larga=.8,colore='#fff'){
     const t=new THREE.Mesh(new THREE.PlaneGeometry(larga,larga*.17),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,map:tela(512,88,q=>{
-      q.font='800 58px system-ui,sans-serif';q.textAlign='center';q.textBaseline='middle';q.lineJoin='round';
+      q.font='700 60px Jost,system-ui,sans-serif';q.textAlign='center';q.textBaseline='middle';q.lineJoin='round';
       q.lineWidth=16;q.strokeStyle='#14102b';q.strokeText(testo,256,46,496);q.fillStyle=colore;q.fillText(testo,256,46,496);
     })}));
     t.rotation.set(-Math.PI/2,0,-ang);t.position.set(x,y,z);t.renderOrder=2;mappa.add(t);

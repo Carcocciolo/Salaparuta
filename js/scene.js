@@ -1,11 +1,11 @@
 /* Tavolo 3D, telecamera e animazioni. */
 import * as THREE from '../lib/three.module.min.js';
-import {C,GRUPPI} from './data.js?v=7';
-import {creaPedina} from './pawns.js?v=7';
-import {creaDadi} from './dice.js?v=7';
-import {MODELLI,tela,compatta} from './modelli.js?v=7';
-import {creaMappa} from './mappa.js?v=7';
-import {legno,grana,creaParticelle} from './effetti.js?v=7';
+import {C,GRUPPI} from './data.js?v=8';
+import {creaPedina} from './pawns.js?v=8';
+import {creaDadi} from './dice.js?v=8';
+import {MODELLI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=8';
+import {creaMappa} from './mappa.js?v=8';
+import {grana,creaParticelle} from './effetti.js?v=8';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const lato=i=>Math.floor(i/10);
@@ -25,15 +25,18 @@ function righe(x,testo,max){
   }
   out.push(r);return out;
 }
-function scrivi(x,testo,cx,y,max,px,colore='#1f2440',peso=700){
+const TESTO='Jost, system-ui, sans-serif',TITOLI='"Bodoni Moda", Didot, Georgia, serif';
+const INCHIOSTRO='#1d1b2e',CARTA='#fbf6ea';
+function spazia(x,v){if('letterSpacing' in x) x.letterSpacing=v;}
+function scrivi(x,testo,cx,y,max,px,colore=INCHIOSTRO,peso=600){
   let l;
-  do{x.font=`${peso} ${px}px Georgia,serif`;l=righe(x,testo,max);px-=2;}
+  do{x.font=`${peso} ${px}px ${TESTO}`;l=righe(x,testo,max);px-=2;}
   while(px>14&&l.some(r=>x.measureText(r).width>max));
   x.fillStyle=colore;x.textAlign='center';x.textBaseline='top';
-  l.forEach((r,k)=>x.fillText(r,cx,y+k*(px+6)));
-  return y+l.length*(px+6);
+  l.forEach((r,k)=>x.fillText(r,cx,y+k*(px+8)));
+  return y+l.length*(px+8);
 }
-const FONDI={paese:'#ffe066',imprevisto:'#ffa366',tassa:'#e7b3ff',siepe:'#b4f58c',piazza:'#8ff0ee',locale:'#ffd1ea',arresto:'#9dbdff',visita:'#ffc14d',via:'#8cf5a8'};
+const FONDI={paese:'#f7dc8b',imprevisto:'#f3b183',tassa:'#dcc4e8',siepe:'#cfe3a8',piazza:'#bfe3dc',locale:'#f6d0d6',arresto:'#c3d0ea',visita:'#f0c073',via:'#bfe0b4'};
 const SIEPI={'Prima Siepe':1,'Seconda Siepe':2,'Terza Siepe':3,'Ultima Siepe':4};
 function modelloDi(c){
   if(c.t==='siepe') return g=>MODELLI.siepe(g,SIEPI[c.n]);
@@ -45,43 +48,77 @@ function modelloDi(c){
 function facciaCasella(c,angolare){
   const w=angolare?535:256,H=535;
   return tela(w,H,x=>{
-    x.fillStyle=FONDI[c.t]||'#fffdf2';x.fillRect(0,0,w,H);
+    x.fillStyle=FONDI[c.t]||CARTA;x.fillRect(0,0,w,H);
     grana(x,w,H);
-    x.strokeStyle='#14102b';x.lineWidth=8;x.strokeRect(4,4,w-8,H-8);
+    x.strokeStyle=INCHIOSTRO;x.lineWidth=6;x.strokeRect(3,3,w-6,H-6);
+    spazia(x,'1px');
     if(c.t==='strada'){
-      x.fillStyle=GRUPPI[c.g];x.fillRect(8,8,w-16,100);x.fillStyle='#14102b';x.fillRect(8,108,w-16,6);
-      scrivi(x,c.n,w/2,300,w-24,48,'#14102b',800);
-      scrivi(x,c.p+' €',w/2,462,w-20,52,'#c4102e',800);
+      x.fillStyle=GRUPPI[c.g];x.fillRect(6,6,w-12,104);x.fillStyle=INCHIOSTRO;x.fillRect(6,110,w-12,5);
+      /* "Via" piccolo sopra, il nome grande sotto */
+      const m=c.n.match(/^(Via|Viale|Piazza|Largo)\s+(.*)$/),tipo=m?m[1]:'',nome=m?m[2]:c.n;
+      spazia(x,'6px');scrivi(x,tipo.toUpperCase(),w/2,208,w-30,30,'#6d6475',500);spazia(x,'1px');
+      scrivi(x,nome.toUpperCase(),w/2,262,w-26,48,INCHIOSTRO,700);
+      scrivi(x,c.p+' €',w/2,455,w-20,54,INCHIOSTRO,500);
       return;
     }
-    if(c.t==='visita'){scrivi(x,'Prigione',w/2+40,455,w-120,58,'#14102b',800);return;}
+    if(c.t==='visita'){scrivi(x,'PRIGIONE',w/2+40,455,w-120,56,INCHIOSTRO,700);return;}
     const sotto=c.p?c.p+' €':c.t==='tassa'?'paga '+c.v+' €':c.t==='via'?'ritira 200 €':'';
-    const nome=c.t==='via'?'VIA!':c.n;
-    scrivi(x,nome,w/2,sotto?325:375,w-24,angolare?58:46,'#14102b',800);
-    if(sotto) scrivi(x,sotto,w/2,462,w-20,46,'#c4102e',800);
+    const nome=(c.t==='via'?'Via!':c.n).toUpperCase();
+    scrivi(x,nome,w/2,sotto?318:370,w-26,angolare?58:44,INCHIOSTRO,700);
+    if(sotto){spazia(x,'0px');scrivi(x,sotto,w/2,458,w-14,40,INCHIOSTRO,500);}
   });
 }
 
-/* il piano sotto la mappa, con la fascia per i dadi e il titolo */
+/* la carta sotto la mappa: in basso il cartiglio con il titolo, senza fasce */
 function centro(){
   return tela(2048,2048,(x,S)=>{
     const py=z=>(z/(2*META)+.5)*S;
-    const g=x.createLinearGradient(0,0,0,S);g.addColorStop(0,'#62d94a');g.addColorStop(1,'#d9e63a');x.fillStyle=g;x.fillRect(0,0,S,S);
-    /* campi */
-    const campi=['#3fc24a','#9ade2f','#f4d22c','#2fb36b','#e9a23b'];
-    for(let k=0;k<46;k++){x.save();x.translate((k*397)%S,(k*631)%py(2));x.rotate((k%7-3)*.12);
-      x.globalAlpha=.55;x.fillStyle=campi[k%5];x.fillRect(-120,-80,240,160);x.strokeStyle='#ffffff55';x.lineWidth=5;
-      for(let r=-60;r<80;r+=30){x.beginPath();x.moveTo(-110,r);x.lineTo(110,r);x.stroke();}x.restore();}
-    x.globalAlpha=1;
-    x.fillStyle='#1536c9';x.fillRect(0,py(2.2),S,S-py(2.2));
-    x.fillStyle='#ffd500';x.fillRect(0,py(2.2),S,18);
-    x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
-    x.font='italic 800 210px Georgia,serif';x.lineWidth=26;x.strokeStyle='#14102b';
-    x.strokeText('SALASPERDUTA',S/2,py(4.15),S-180);x.fillStyle='#ffd500';x.fillText('SALASPERDUTA',S/2,py(4.15),S-180);
-    x.font='600 34px system-ui';x.fillStyle='#ffffffcc';x.textAlign='left';x.fillText('strade ed edifici: © contributori OpenStreetMap',60,S-48);x.textAlign='center';
+    x.fillStyle='#efe6cf';x.fillRect(0,0,S,S);
     grana(x,S,S);
-    x.strokeStyle='#14102b';x.lineWidth=20;x.strokeRect(10,10,S-20,S-20);
+    x.textAlign='center';x.textBaseline='middle';
+    x.font=`italic 900 228px ${TITOLI}`;x.fillStyle=INCHIOSTRO;x.fillText('Salasperduta',S/2,py(4.02),S-260);
+    spazia(x,'14px');x.font=`500 44px ${TESTO}`;x.fillStyle='#b4472a';x.fillText('COMUNE DI SALAPARUTA  ·  TRAPANI',S/2,py(4.55),S-300);
+    spazia(x,'0px');x.font=`400 27px ${TESTO}`;x.fillStyle='#6d6475';x.textAlign='left';x.fillText('strade ed edifici: © contributori OpenStreetMap',62,S-52);
+    x.strokeStyle=INCHIOSTRO;x.lineWidth=14;x.strokeRect(12,12,S-24,S-24);
+    x.lineWidth=3;x.strokeRect(34,34,S-68,S-68);
   });
+}
+
+/* il tavolo di legno su cui sta la tavola, con qualche oggetto attorno */
+function arredaTavolo(scena){
+  const venature=tela(1024,1024,(x,W,H)=>{
+    const assi=8,a=H/assi,toni=['#7a4a2b','#6f4126','#83512f','#754628'];
+    for(let k=0;k<assi;k++){
+      x.fillStyle=toni[k%4];x.fillRect(0,k*a,W,a);
+      for(let n=0;n<38;n++){
+        const y=k*a+8+Math.random()*(a-16);x.strokeStyle=Math.random()<.6?'#3f200f40':'#b7805030';x.lineWidth=1+Math.random()*2.5;
+        x.beginPath();x.moveTo(0,y);x.bezierCurveTo(W*.3,y+Math.random()*10-5,W*.7,y+Math.random()*10-5,W,y);x.stroke();
+      }
+      x.fillStyle='#2b140a';x.fillRect(0,k*a,W,4);x.fillRect((k*389)%W,k*a,4,a);
+    }
+  });
+  venature.wrapS=venature.wrapT=THREE.RepeatWrapping;venature.repeat.set(4,4);
+  const piano=new THREE.Mesh(new THREE.PlaneGeometry(90,90),new THREE.MeshStandardMaterial({map:venature,roughness:.62}));
+  piano.rotation.x=-Math.PI/2;piano.position.y=-.52;piano.receiveShadow=true;scena.add(piano);
+
+  const g=new THREE.Group();g.position.y=-.52;scena.add(g);
+  /* tazzina di caffe' col piattino */
+  const tazza=(px,pz)=>{
+    cil(g,.95,.75,.1,'#f4efe4',px,.05,pz,32);cil(g,.5,.36,.7,'#f4efe4',px,.45,pz,32);cil(g,.43,.43,.02,'#3a1d0e',px,.8,pz,32);
+    const manico=pezzo(g,new THREE.TorusGeometry(.2,.06,10,20),'#f4efe4',px+.55,.48,pz);manico.rotation.y=0;
+  };
+  tazza(-9.3,3.2);
+  /* i due mazzi di carte */
+  const mazzo=(px,pz,rot,colore,titolo)=>{
+    const faccia=tela(384,256,(x,W,H)=>{x.fillStyle=colore;x.fillRect(0,0,W,H);x.strokeStyle=CARTA;x.lineWidth=8;x.strokeRect(18,18,W-36,H-36);
+      x.font=`italic 700 52px ${TITOLI}`;x.fillStyle=CARTA;x.textAlign='center';x.textBaseline='middle';x.fillText(titolo,W/2,H/2,W-60);});
+    const fianco=mat('#e9dfc6'),sopra=new THREE.MeshStandardMaterial({map:faccia,roughness:.6});
+    const m=pezzo(g,new THREE.BoxGeometry(2.1,.3,1.4),[fianco,fianco,sopra,fianco,fianco,fianco],px,.15,pz);m.rotation.y=rot;
+  };
+  mazzo(9.4,-2.2,.18,'#b4472a','Imprevisti');
+  mazzo(9.2,1.2,-.12,'#2f5d50','Cose di Paese');
+  /* qualche moneta */
+  [[-9,-2.4],[-8.6,-2],[-9.4,-1.7],[-8.9,-1.2]].forEach(([px,pz],k)=>cil(g,.3,.3,.07,k%2?'#c9a227':'#b98d4b',px,.04+(k===1?.07:0),pz,24));
 }
 
 export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},alPasso=()=>{}}={}){
@@ -90,11 +127,11 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   contenitore.appendChild(renderer.domElement);
   const scena=new THREE.Scene();
-  scena.background=tela(16,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#1b1464');g.addColorStop(.45,'#7b2ff7');g.addColorStop(.75,'#ff4f8b');g.addColorStop(1,'#ffb03a');x.fillStyle=g;x.fillRect(0,0,w,h);});
+  scena.background=new THREE.Color('#1c100b');
   const cam=new THREE.PerspectiveCamera(42,1,.1,100);
-  scena.add(new THREE.HemisphereLight(0xfff0e0,0x6a4ab0,1.35));
-  scena.fog=new THREE.Fog(0xd9688a,48,100);
-  const sole=new THREE.DirectionalLight(0xffc98a,2.2);sole.position.set(11,11,7);sole.castShadow=true;
+  scena.add(new THREE.HemisphereLight(0xfff6e8,0x6b4a33,1.45));
+  scena.fog=new THREE.Fog(0x1c100b,36,75);
+  const sole=new THREE.DirectionalLight(0xffe4c2,1.9);sole.position.set(11,11,7);sole.castShadow=true;
   sole.shadow.mapSize.set(2048,2048);Object.assign(sole.shadow.camera,{left:-12,right:12,top:12,bottom:-12});
   sole.shadow.bias=-.0005;sole.shadow.radius=4;scena.add(sole);
 
@@ -102,15 +139,16 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
   function mesh(geo,m,p,parent=scena){const o=new THREE.Mesh(geo,m);o.position.copy(p);o.castShadow=o.receiveShadow=true;parent.add(o);return o;}
 
   /* tavolo */
-  mesh(new THREE.BoxGeometry(2*(META+D)+.5,.4,2*(META+D)+.5),std(0xffffff,{map:legno(),roughness:.45}),V(0,-.31,0));
+  mesh(new THREE.BoxGeometry(2*(META+D)+.5,.4,2*(META+D)+.5),std(0x232a45,{roughness:.4}),V(0,-.31,0));
   const piano=mesh(new THREE.PlaneGeometry(2*META,2*META),std(0xffffff,{map:centro()}),V(0,.02,0));
   piano.rotation.x=-Math.PI/2;piano.castShadow=false;
+  arredaTavolo(scena);
   const mappa=creaMappa(scena);
 
   /* caselle, con il loro modello 3D */
   const caselle=C.map((c,i)=>{
     const ang=i%10===0,w=ang?D:W;
-    const bordo=std(0x2a1f66);
+    const bordo=std(0x2b2118);
     const sopra=std(0xffffff,{map:facciaCasella(c,ang),roughness:.8});
     const m=mesh(new THREE.BoxGeometry(w-.03,.12,D-.03),[bordo,bordo,sopra,bordo,bordo,bordo],punto(i,0,0,0));
     m.rotation.y=angolo(lato(i));m.userData.i=i;m.castShadow=false;

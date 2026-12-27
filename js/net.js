@@ -1,6 +1,6 @@
 /* Stanze online con PeerJS. Chi crea la stanza tiene lo stato; gli altri mandano mosse. */
-import {byId,azione,aggiungi} from './engine.js?v=7';
-import {PEDINE} from './data.js?v=7';
+import {byId,azione,aggiungi} from './engine.js?v=8';
+import {PEDINE} from './data.js?v=8';
 
 const PREFISSO='salaparuta-gioco-v2-';
 export const codiceNuovo=()=>Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('');
