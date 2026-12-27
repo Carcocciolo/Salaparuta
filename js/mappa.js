@@ -1,12 +1,15 @@
 /* La mappa 3D di Salaparuta al centro del tabellone, con strade ed edifici veri
    (contributori OpenStreetMap). Il nord e' a destra, cosi' il paese riempie il tavolo. */
 import * as THREE from '../lib/three.module.min.js';
-import {C} from './data.js?v=8';
-import DATI from './mappa-dati.js?v=8';
-import {tela,mat,cil,cono,box,compatta} from './modelli.js?v=8';
+import {C} from './data.js?v=9';
+import DATI from './mappa-dati.js?v=9';
+import {tela,mat,cil,cono,box,compatta} from './modelli.js?v=9';
 
 /* riquadro del tavolo occupato dalla mappa */
-export const AREA={x0:-4.8,x1:4.8,z0:-4.82,z1:2.08};
+export const AREA={x0:-4.93,x1:4.93,z0:-4.93,z1:4.93};
+/* rotazione (gradi) con cui le vie del tabellone riempiono un quadrato: nord verso destra */
+const GIRO=110*Math.PI/180,CG=Math.cos(GIRO),SG=Math.sin(GIRO);
+const ruota=(x,z)=>[x*CG-z*SG,x*SG+z*CG];
 const SUOLO=.03;
 const ALIAS={'Piazza Giovanni Paolo II':'Piazza Papa Giovanni Paolo II','Via Cavour':'Via Camillo Benso di Cavour'};
 const nomeOsm=n=>ALIAS[n]||n;
@@ -16,10 +19,10 @@ export function creaMappa(scena){
   const VIE=C.map((c,i)=>({c,i,nome:nomeOsm(c.n)})).filter(v=>v.c.t==='strada');
 
   /* inquadratura: tutte le vie del tabellone piu' un margine */
-  const punti=l=>{const o=[];for(let k=0;k<l.length;k+=2) o.push([-l[k+1],l[k]]);return o;}; // nord a destra
+  const punti=l=>{const o=[];for(let k=0;k<l.length;k+=2) o.push(ruota(l[k],l[k+1]));return o;};
   const usate=new Set(VIE.map(v=>v.nome));
   const tutti=DATI.strade.filter(s=>usate.has(s[0])).flatMap(s=>punti(s[2]));
-  const xs=tutti.map(p=>p[0]),zs=tutti.map(p=>p[1]),M=45;
+  const xs=tutti.map(p=>p[0]),zs=tutti.map(p=>p[1]),M=22;
   const bx0=Math.min(...xs)-M,bx1=Math.max(...xs)+M,bz0=Math.min(...zs)-M,bz1=Math.max(...zs)+M;
   const scala=Math.min((AREA.x1-AREA.x0)/(bx1-bx0),(AREA.z1-AREA.z0)/(bz1-bz0));
   const cx=(AREA.x0+AREA.x1)/2,cz=(AREA.z0+AREA.z1)/2;
@@ -49,8 +52,12 @@ export function creaMappa(scena){
       }
     }
     /* freccia del nord */
-    x.save();x.translate(W-90,H-80);x.fillStyle='#1d1b2e';x.beginPath();x.moveTo(55,0);x.lineTo(5,-28);x.lineTo(5,28);x.fill();
+    x.save();x.translate(W-100,H-100);x.rotate(Math.atan2(-CG,SG));x.fillStyle='#1d1b2e';x.beginPath();x.moveTo(55,0);x.lineTo(5,-28);x.lineTo(5,28);x.fill();
     x.font='700 56px Jost,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('N',-28,2);x.restore();
+    /* attribuzione richiesta dalla licenza dei dati */
+    x.font='500 27px Jost,sans-serif';x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';
+    x.lineWidth=8;x.strokeStyle='#efe6cf';x.strokeText('strade ed edifici: © contributori OpenStreetMap',30,H-30);
+    x.fillStyle='#4d4658';x.fillText('strade ed edifici: © contributori OpenStreetMap',30,H-30);
   });
   const piano=new THREE.Mesh(new THREE.PlaneGeometry(LA,AL),new THREE.MeshStandardMaterial({map:suolo,roughness:.95}));
   piano.rotation.x=-Math.PI/2;piano.position.set(cx,SUOLO,cz);piano.receiveShadow=true;mappa.add(piano);
@@ -146,7 +153,7 @@ export function creaMappa(scena){
   const LUOGHI={'Municipio di Salaparuta':['Municipio','#1f55ff'],'Chiesa Parrocchiale di Santa Caterina Vergine e Martire':['Chiesa Madre','#a020f0'],'Central Bar':['Loft Central Bar','#ff1f8f']};
   for(const [nome,l] of DATI.luoghi){
     const d=LUOGHI[nome];if(!d) continue;
-    const [x,z]=T([-l[1],l[0]]);if(!dentro([x,z])) continue;
+    const [x,z]=T(ruota(l[0],l[1]));if(!dentro([x,z])) continue;
     cil(arredo,.008,.008,.28,'#14102b',x,.18,z,6);cono(arredo,.07,.11,d[1],x,.34,z,10).rotation.x=Math.PI;
     etichetta(d[0],x,z-.1,0,.56,.62,'#ffe600');
   }

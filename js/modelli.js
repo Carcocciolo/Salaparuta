@@ -1,6 +1,6 @@
 /* Modelli 3D delle caselle speciali. Coordinate locali: +z verso il bordo esterno, y in alto. */
 import * as THREE from '../lib/three.module.min.js';
-import {tegole} from './effetti.js?v=8';
+import {tegole} from './effetti.js?v=9';
 
 const mats=new Map();
 export const mat=(c,o)=>{
@@ -36,6 +36,9 @@ function tenda(g,w,y,z,a,b){
   const n=6;
   for(let k=0;k<n;k++){const s=box(g,w/n,.03,.3,k%2?a:b,-w/2+w/n*(k+.5),y,z);s.rotation.x=.45;}
 }
+
+/* le lampadine delle luminarie: la scena le fa lampeggiare a turno */
+export const LUCI=['#ff2e63','#ffc400','#19b7ff'].map(c=>mat(c,{emissive:c,emissiveIntensity:1,roughness:.3}));
 
 export const MODELLI={
   /* n cespugli in fila: la Prima Siepe ne ha uno alto, l'Ultima quattro */
@@ -102,11 +105,23 @@ export const MODELLI={
     cil(g,.13,.1,.14,'#c98a3b',.75,.07,-.2);sfera(g,.1,'#3ac23a',.75,.17,-.2);
   },
   via(g){
-    for(const x of [-.75,.45]) box(g,.16,.9,.16,'#ff2e93',x,.45,-.75);
-    insegna(g,'VIA!',1.36,.36,'#00b84a','#fffaf0',-.15,1.02,-.75);
-    const f=new THREE.Shape([[.7,-.11],[-.15,-.11],[-.15,-.28],[-.65,0],[-.15,.28],[-.15,.11],[.7,.11]].map(p=>new THREE.Vector2(...p)));
-    const geo=new THREE.ExtrudeGeometry(f,{depth:.07,bevelEnabled:false});geo.rotateX(-Math.PI/2);
-    pezzo(g,geo,'#e3262f',0,.01,-.2);
+    /* l'arco di luminarie della festa di paese */
+    const cx=-.1,z=-.78,R=.82,base=.55;
+    for(const s of [-1,1]){cil(g,.045,.06,base,'#fbf6ea',cx+s*R,base/2,z,10);box(g,.2,.08,.2,'#1d1b2e',cx+s*R,.04,z);}
+    const arco=(r,n,sfasa)=>{
+      pezzo(g,new THREE.TorusGeometry(r,.018,8,40,Math.PI),'#fbf6ea',cx,base,z);
+      for(let k=0;k<=n;k++){const a=Math.PI*k/n;pezzo(g,new THREE.SphereGeometry(.05,8,6),LUCI[(k+sfasa)%3],cx+Math.cos(a)*r,base+Math.sin(a)*r,z+.02);}
+    };
+    arco(R,22,0);arco(R-.17,17,1);
+    for(let k=1;k<8;k++){
+      const a=Math.PI*k/8,raggio=pezzo(g,new THREE.BoxGeometry(.17,.014,.014),'#fbf6ea',cx+Math.cos(a)*(R-.085),base+Math.sin(a)*(R-.085),z);raggio.rotation.z=a;
+    }
+    /* rosone in cima */
+    for(let k=0;k<10;k++){const a=k/10*Math.PI*2;pezzo(g,new THREE.SphereGeometry(.042,8,6),LUCI[k%3],cx+Math.cos(a)*.17,base+R+.14+Math.sin(a)*.17,z);}
+    pezzo(g,new THREE.SphereGeometry(.07,10,8),LUCI[1],cx,base+R+.14,z);
+    insegna(g,'VIA!',.92,.34,'#b4472a','#fbf6ea',cx,base+.3,z);
+    /* linea di partenza a scacchi */
+    for(let k=0;k<12;k++) for(let r=0;r<2;r++) box(g,.14,.012,.14,(k+r)%2?'#1d1b2e':'#fbf6ea',cx-.77+k*.14,.008,-.42+r*.14);
   },
   prigione(g){
     const cx=-.45,cz=-.45,L=1.3,pietra='#8f9bb8',ferro='#2b3350';

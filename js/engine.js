@@ -1,5 +1,5 @@
-import {PEDINE,NOMI_PEDINE,COLORI,COSTO_CASA,C,MAZZI,MAX_CASE,MAX_ALBERGHI,PERSI_IN_PIAZZA,PROFILI} from './data.js?v=8';
-import {registro,fotografa} from './statistiche.js?v=8';
+import {PEDINE,NOMI_PEDINE,COLORI,COSTO_CASA,C,MAZZI,MAX_CASE,MAX_ALBERGHI,PERSI_IN_PIAZZA,PROFILI} from './data.js?v=9';
+import {registro,fotografa} from './statistiche.js?v=9';
 /* Regole del gioco. azione() e' l'unico punto che modifica la partita. */
 const dado=()=>1+Math.floor(Math.random()*6);
 export const vivi=s=>s.players.filter(p=>!p.out);

@@ -1,5 +1,5 @@
 /* Patrimonio, riepilogo di fine partita e grafico. */
-import {C,COSTO_CASA} from './data.js?v=8';
+import {C,COSTO_CASA} from './data.js?v=9';
 
 export function patrimonio(s,id){
   const p=s.players.find(x=>x.id===id);if(!p||p.out) return 0;

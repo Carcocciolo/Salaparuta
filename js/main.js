@@ -1,12 +1,12 @@
 /* Menu, interfaccia di gioco e collegamento fra regole, scena 3D, rete e bot. */
-import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=8';
-import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=8';
-import {mossaBot} from './bot.js?v=8';
-import {creaScena} from './scene.js?v=8';
-import {miniature} from './pawns.js?v=8';
-import {ospita,entra,codiceNuovo} from './net.js?v=8';
-import {suoni,eMuto,cambiaMuto} from './audio.js?v=8';
-import {patrimonio,riepilogo} from './statistiche.js?v=8';
+import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=9';
+import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=9';
+import {mossaBot} from './bot.js?v=9';
+import {creaScena} from './scene.js?v=9';
+import {miniature} from './pawns.js?v=9';
+import {ospita,entra,codiceNuovo} from './net.js?v=9';
+import {suoni,eMuto,cambiaMuto} from './audio.js?v=9';
+import {patrimonio,riepilogo} from './statistiche.js?v=9';
 
 const $=q=>document.querySelector(q);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -187,6 +187,7 @@ async function anima(){
         $('#barra').innerHTML='';
         pannelloGiocatori();$('#gioco').classList.add('anima');
         for(const e of nuovi) await evento(e,s);
+        for(const x of s.players) movimento(x.id,s,s.seq);
         scena.panoramica(); // finite le animazioni si torna a vedere il tavolo
         $('#fumetto').hidden=true;$('#gioco').classList.remove('anima');
       }
@@ -233,32 +234,34 @@ async function evento(e,s){
   switch(e.t){
     case 'turno': break;
     case 'dadi':
-      scena.turno(e.who);scena.suDadi();
+      scena.turno(e.who);
       if(cronaca.who!==e.who||s.phase==='order') cronaca={who:e.who,righe:[]};
       racconta('Tira i dadi…');
-      await scena.lancia(e.d);
+      await scena.lancia(e.d);await scena.somma(e.d);
       cronaca.righe.pop();
       racconta(`Fa ${e.d[0]} + ${e.d[1]} = ${e.d[0]+e.d[1]}${e.d[0]===e.d[1]?' · doppio!':''}`,'forte');
-      await attendi(700);break;
+      await attendi(300);break;
     case 'muovi':
       await scena.cammina(e.who,e.da,e.a,e.passo);
       racconta(chi+'Arriva in '+C[e.a].n,'forte');if(C[e.a].t==='tassa') suoni.tassa();await attendi(650);break;
     case 'arresto':
       racconta(chi+'Va in prigione','meno');suoni.prigione();await scena.arresta(e.who);await attendi(600);break;
     case 'carta':
-      suoni.carta();racconta((e.tipo==='paese'?'Cose di Paese: ':'Imprevisti: ')+e.testo);
-      await fumetto(e.tipo==='paese'?'Cose di Paese':'Imprevisti',e.testo,2400);break;
+      suoni.carta();
+      await scena.carta(e.tipo,e.testo,(1900+e.testo.length*35)*RITMI[ritmo].lettura*RITMI[ritmo].anim);
+      racconta((e.tipo==='paese'?'Cose di Paese: ':'Imprevisti: ')+e.testo);break;
     case 'soldi':
-      soldiVolanti(e.who,e.q);suoni.monete(e.q>0);
-      racconta(`${p.name} ${e.q>0?'incassa':'paga'} ${Math.abs(e.q)} €`,e.q>0?'piu':'meno');await attendi(450);break;
+      soldiVolanti(e.who,e.q);scena.soldi(e.who,e.q);suoni.monete(e.q>0);
+      racconta(`${p.name} ${e.q>0?'incassa':'paga'} ${Math.abs(e.q)} €`,e.q>0?'piu':'meno');await attendi(800);break;
     case 'compra':
+      movimento(e.who,s,e.n);
       scena.suCasella(e.i,5);scena.sincronizza(s);suoni.acquisto();
       if(C[e.i].t==='strada') scena.suMappa(e.i);
       racconta(chi+'Compra '+C[e.i].n+' per '+C[e.i].p+' €','forte');
       await fumetto('Venduto!',p.name+' compra '+C[e.i].n,1600);break;
-    case 'casa': scena.suCasella(e.i,4.6);await scena.pausa(250);scena.sincronizza(s);suoni.costruzione();
+    case 'casa': movimento(e.who,s,e.n);scena.suCasella(e.i,4.6);await scena.pausa(250);scena.sincronizza(s);suoni.costruzione();
       racconta(chi+'Lavori in '+C[e.i].n);await scena.costruzione(e.i);await attendi(400);break;
-    case 'nota': racconta(e.testo);await attendi(550);break;
+    case 'nota': for(const x of s.players) movimento(x.id,s,e.n);racconta(e.testo);await attendi(550);break;
     case 'persi':
       scena.suCasella(20,4.8);scena.mostraSoldi(e.q);racconta(`${p.name} perde ${e.q} € in piazza`,'meno');
       await fumetto('Piazza Mercato',`${p.name} si è perso ${e.q} € camminando per la piazza!`,1900);break;
@@ -268,6 +271,12 @@ async function evento(e,s){
     case 'fallito': racconta(p.name+' fallisce','meno');await fumetto('Fallimento',p.name+' lascia il paese in bancarotta.',1800);break;
     case 'vittoria': scena.panoramica();suoni.vittoria();await fumetto('Fine partita',p.name+' è il padrone di Salaparuta!',3200);break;
   }
+}
+/* soldi spesi o presi senza un evento proprio (acquisti, case, ipoteche, scambi) */
+function movimento(id,s,n){
+  const p=byId(s,id);if(!p||p.out||mostrati[id]===undefined) return;
+  const dopo=s.ev.filter(x=>x.t==='soldi'&&x.who===id&&x.n>n).reduce((t,x)=>t+x.q,0),q=p.money-dopo-mostrati[id];
+  if(q){soldiVolanti(id,q);scena.soldi(id,q);suoni.monete(q>0);}
 }
 function soldiVolanti(id,q){
   mostrati[id]=(mostrati[id]??0)+q;

@@ -38,10 +38,35 @@ export function creaParticelle(scena){
     m.position.copy(p);m.scale.setScalar(scala);scena.add(m);
     vive.push({m,v:new THREE.Vector3(vx,vy,vz),eta:0,vita,scala});
   }
+  const pezzi=[];
+  const gMoneta=new THREE.CylinderGeometry(.1,.1,.03,14),gCoriandolo=new THREE.PlaneGeometry(.11,.07);
+  const oro=new THREE.MeshStandardMaterial({color:0xf2c53d,emissive:0x6a4a00,metalness:.5,roughness:.35});
+  const carte=['#ff2e63','#ffc400','#19b7ff','#35c759','#fbf6ea'].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
+  function lancia(geo,m,p,v,g,vita,suolo=-9){
+    const o=new THREE.Mesh(geo,m);o.position.copy(p);o.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);scena.add(o);
+    pezzi.push({o,v,g,vita,suolo,eta:0,giro:4+Math.random()*9});
+  }
+  const caso=a=>(Math.random()-.5)*a;
   return {
+    /* monete che piovono sulla pedina (incasso) o che le schizzano via (pagamento) */
+    monete(p,incasso){
+      for(let k=0;k<14;k++){
+        if(incasso) lancia(gMoneta,oro,new THREE.Vector3(p.x+caso(.5),p.y+1.9+k*.13,p.z+caso(.5)),new THREE.Vector3(0,-1.6,0),4,1.2,p.y+.3);
+        else lancia(gMoneta,oro,new THREE.Vector3(p.x,p.y+.5,p.z),new THREE.Vector3(caso(2.6),1.6+Math.random()*1.8,caso(2.6)),7,1.2,.1);
+      }
+    },
+    coriandoli(p,n=130){
+      for(let k=0;k<n;k++) lancia(gCoriandolo,carte[k%carte.length],p,new THREE.Vector3(caso(4),1.5+Math.random()*3.6,caso(4)),3.6,2.4,.1);
+    },
     scia:(p,colore)=>sbuffo(p,colore,0,0,0,.4,.9),
     polvere(p){for(let k=0;k<16;k++){const a=k/16*Math.PI*2;sbuffo(p,'#fff3c4',Math.cos(a)*1.1,.5+Math.random(),Math.sin(a)*1.1,.7,1.2);}},
     avanza(dt){
+      for(let k=pezzi.length-1;k>=0;k--){
+        const c=pezzi[k];c.eta+=dt;
+        if(c.eta>=c.vita){scena.remove(c.o);pezzi.splice(k,1);continue;}
+        c.v.y-=c.g*dt;c.v.multiplyScalar(1-dt*.5);c.o.position.addScaledVector(c.v,dt);
+        if(c.o.position.y<c.suolo){c.o.position.y=c.suolo;c.v.set(0,0,0);} else {c.o.rotation.x+=c.giro*dt;c.o.rotation.z+=c.giro*dt*.4;}
+      }
       for(let k=vive.length-1;k>=0;k--){
         const s=vive[k];s.eta+=dt;const u=s.eta/s.vita;
         if(u>=1){scena.remove(s.m);s.m.material.dispose();vive.splice(k,1);continue;}

@@ -1,11 +1,11 @@
 /* Tavolo 3D, telecamera e animazioni. */
 import * as THREE from '../lib/three.module.min.js';
-import {C,GRUPPI} from './data.js?v=8';
-import {creaPedina} from './pawns.js?v=8';
-import {creaDadi} from './dice.js?v=8';
-import {MODELLI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=8';
-import {creaMappa} from './mappa.js?v=8';
-import {grana,creaParticelle} from './effetti.js?v=8';
+import {C,GRUPPI} from './data.js?v=9';
+import {creaPedina} from './pawns.js?v=9';
+import {creaDadi} from './dice.js?v=9';
+import {MODELLI,LUCI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=9';
+import {creaMappa} from './mappa.js?v=9';
+import {grana,creaParticelle} from './effetti.js?v=9';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const lato=i=>Math.floor(i/10);
@@ -61,26 +61,18 @@ function facciaCasella(c,angolare){
       scrivi(x,c.p+' €',w/2,455,w-20,54,INCHIOSTRO,500);
       return;
     }
+    if(c.t==='via'){
+      spazia(x,'0px');x.textAlign='center';x.textBaseline='middle';
+      x.font=`italic 900 150px ${TITOLI}`;x.fillStyle='#b4472a';x.fillText('Via!',w/2,356);
+      for(let k=0;k<22;k++) for(let r=0;r<2;r++){x.fillStyle=(k+r)%2?INCHIOSTRO:CARTA;x.fillRect(25+k*22,430+r*16,22,16);}
+      scrivi(x,'ritira 200 €',w/2,470,w-30,40,INCHIOSTRO,500);
+      return;
+    }
     if(c.t==='visita'){scrivi(x,'PRIGIONE',w/2+40,455,w-120,56,INCHIOSTRO,700);return;}
     const sotto=c.p?c.p+' €':c.t==='tassa'?'paga '+c.v+' €':c.t==='via'?'ritira 200 €':'';
     const nome=(c.t==='via'?'Via!':c.n).toUpperCase();
     scrivi(x,nome,w/2,sotto?318:370,w-26,angolare?58:44,INCHIOSTRO,700);
     if(sotto){spazia(x,'0px');scrivi(x,sotto,w/2,458,w-14,40,INCHIOSTRO,500);}
-  });
-}
-
-/* la carta sotto la mappa: in basso il cartiglio con il titolo, senza fasce */
-function centro(){
-  return tela(2048,2048,(x,S)=>{
-    const py=z=>(z/(2*META)+.5)*S;
-    x.fillStyle='#efe6cf';x.fillRect(0,0,S,S);
-    grana(x,S,S);
-    x.textAlign='center';x.textBaseline='middle';
-    x.font=`italic 900 228px ${TITOLI}`;x.fillStyle=INCHIOSTRO;x.fillText('Salasperduta',S/2,py(4.02),S-260);
-    spazia(x,'14px');x.font=`500 44px ${TESTO}`;x.fillStyle='#b4472a';x.fillText('COMUNE DI SALAPARUTA  ·  TRAPANI',S/2,py(4.55),S-300);
-    spazia(x,'0px');x.font=`400 27px ${TESTO}`;x.fillStyle='#6d6475';x.textAlign='left';x.fillText('strade ed edifici: © contributori OpenStreetMap',62,S-52);
-    x.strokeStyle=INCHIOSTRO;x.lineWidth=14;x.strokeRect(12,12,S-24,S-24);
-    x.lineWidth=3;x.strokeRect(34,34,S-68,S-68);
   });
 }
 
@@ -110,15 +102,21 @@ function arredaTavolo(scena){
   tazza(-9.3,3.2);
   /* i due mazzi di carte */
   const mazzo=(px,pz,rot,colore,titolo)=>{
-    const faccia=tela(384,256,(x,W,H)=>{x.fillStyle=colore;x.fillRect(0,0,W,H);x.strokeStyle=CARTA;x.lineWidth=8;x.strokeRect(18,18,W-36,H-36);
-      x.font=`italic 700 52px ${TITOLI}`;x.fillStyle=CARTA;x.textAlign='center';x.textBaseline='middle';x.fillText(titolo,W/2,H/2,W-60);});
-    const fianco=mat('#e9dfc6'),sopra=new THREE.MeshStandardMaterial({map:faccia,roughness:.6});
-    const m=pezzo(g,new THREE.BoxGeometry(2.1,.3,1.4),[fianco,fianco,sopra,fianco,fianco,fianco],px,.15,pz);m.rotation.y=rot;
+    const dorso=tela(525,350,(x,W,H)=>{x.fillStyle=colore;x.fillRect(0,0,W,H);x.strokeStyle=CARTA;x.lineWidth=10;x.strokeRect(24,24,W-48,H-48);
+      x.lineWidth=3;x.strokeRect(42,42,W-84,H-84);
+      x.font=`italic 700 68px ${TITOLI}`;x.fillStyle=CARTA;x.textAlign='center';x.textBaseline='middle';x.fillText(titolo,W/2,H/2,W-110);});
+    const d=new THREE.Group();d.position.set(px,0,pz);d.rotation.y=rot;g.add(d);
+    const fianco=mat('#e9dfc6'),sopra=new THREE.MeshStandardMaterial({map:dorso,roughness:.6});
+    for(let k=0;k<7;k++){
+      const m=pezzo(d,new THREE.BoxGeometry(2.1,.045,1.4),[fianco,fianco,k===6?sopra:fianco,fianco,fianco,fianco],k<6?((k*37)%5-2)*.014:0,.025+k*.052,k<6?((k*53)%5-2)*.014:0);
+      m.castShadow=true;
+    }
+    return {d,dorso,colore,titolo,x:px,z:pz,rot,base:-.52};
   };
-  mazzo(9.4,-2.2,.18,'#b4472a','Imprevisti');
-  mazzo(9.2,1.2,-.12,'#2f5d50','Cose di Paese');
+  const mazzi={imprevisto:mazzo(9.4,-2.2,.18,'#b4472a','Imprevisti'),paese:mazzo(9.2,1.2,-.12,'#2f5d50','Cose di Paese')};
   /* qualche moneta */
   [[-9,-2.4],[-8.6,-2],[-9.4,-1.7],[-8.9,-1.2]].forEach(([px,pz],k)=>cil(g,.3,.3,.07,k%2?'#c9a227':'#b98d4b',px,.04+(k===1?.07:0),pz,24));
+  return mazzi;
 }
 
 export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},alPasso=()=>{}}={}){
@@ -140,9 +138,9 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
 
   /* tavolo */
   mesh(new THREE.BoxGeometry(2*(META+D)+.5,.4,2*(META+D)+.5),std(0x232a45,{roughness:.4}),V(0,-.31,0));
-  const piano=mesh(new THREE.PlaneGeometry(2*META,2*META),std(0xffffff,{map:centro()}),V(0,.02,0));
+  const piano=mesh(new THREE.PlaneGeometry(2*META,2*META),std(0xefe6cf),V(0,.02,0));
   piano.rotation.x=-Math.PI/2;piano.castShadow=false;
-  arredaTavolo(scena);
+  const mazzi=arredaTavolo(scena);
   const mappa=creaMappa(scena);
 
   /* caselle, con il loro modello 3D */
@@ -180,10 +178,10 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
   let modo='auto';
   function inquadra(o){if(modo==='auto') Object.assign(meta,o);}
   const panoramica=()=>inquadra({x:0,z:.8,r:23.5,phi:.66,th:0});
-  const suDadi=()=>inquadra({x:0,z:2.9,r:10,phi:.6,th:0});
+  const suDadi=c=>inquadra({x:c.x,z:c.z,r:9.5,phi:.55,th:0});
   function suMappa(i){
     const v=i!==undefined&&mappa.pos(i);
-    inquadra(v?{x:v.x,z:v.z,r:4.8,phi:.55,th:0}:{x:0,z:-1.35,r:11,phi:.5,th:0});
+    inquadra(v?{x:v.x,z:v.z,r:4.8,phi:.55,th:0}:{x:0,z:0,r:14,phi:.45,th:0});
   }
   function suCasella(i,vicino=6.2){
     const p=punto(i,0,-.7);vicino+=2;
@@ -192,7 +190,7 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
   function impostaModo(m){
     modo=m;
     if(m==='alto') Object.assign(meta,{x:0,z:0,r:24,phi:.02,th:0});
-    if(m==='paese') Object.assign(meta,{x:0,z:-1.35,r:11,phi:.5,th:0});
+    if(m==='paese') Object.assign(meta,{x:0,z:0,r:14,phi:.45,th:0});
     if(m==='auto') panoramica();
   }
 
@@ -263,6 +261,7 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
       const j=(i+passo+40)%40,p0=v.m.position.clone();v.i=j;const p1=posto(id,j,false);
       const r0=v.m.rotation.y,r1=verso(passo>0?i:j),dr=Math.atan2(Math.sin(r1-r0),Math.cos(r1-r0));
       suCasella(j,6.8);
+      if(j===0&&passo>0) festa();
       let fumo=0;const base=v.m.scale.x;
       await tween(n>14?130:250,t=>{
         v.m.position.lerpVectors(p0,p1,t);v.m.position.y+=Math.sin(t*Math.PI)*.62;
@@ -358,6 +357,108 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
     }
     cornice.position.copy(punto(i,0,0,.09));cornice.rotation.y=angolo(lato(i));
   }
+  /* ---------- somma dei dadi ---------- */
+  function cartellino(testo,fondo,colore){
+    const t=tela(256,256,x=>{
+      x.beginPath();x.arc(128,128,112,0,7);x.fillStyle=fondo;x.fill();x.lineWidth=14;x.strokeStyle='#1d1b2e';x.stroke();
+      x.font=`900 ${testo.length>1?132:160}px "Bodoni Moda", Georgia, serif`;x.fillStyle=colore;x.textAlign='center';x.textBaseline='middle';x.fillText(testo,128,140);
+    });
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true,fog:false}));s.renderOrder=8;return s;
+  }
+  function getta(...sprite){for(const s of sprite){scena.remove(s);s.material.map.dispose();s.material.dispose();}}
+  const liscio=t=>t*t*(3-2*t),molla=t=>{const k=t-1;return 1+2.7*k*k*k+1.7*k*k;};
+  async function somma(d){
+    const pos=dadi.posizioni(),num=d.map(n=>cartellino(String(n),'#fbf6ea','#1d1b2e'));
+    num.forEach((s,k)=>{s.position.copy(pos[k]);scena.add(s);});
+    await tween(380,t=>num.forEach((s,k)=>{s.position.y=pos[k].y+liscio(t)*1.15;s.scale.setScalar(.85*molla(t));}));
+    await tween(260,()=>{});
+    const meta_=pos[0].clone().add(pos[1]).multiplyScalar(.5);meta_.y+=1.45;
+    const da=num.map(s=>s.position.clone());
+    await tween(340,t=>num.forEach((s,k)=>{s.position.lerpVectors(da[k],meta_,t*t);s.position.y+=Math.sin(t*Math.PI)*.35;}));
+    getta(...num);
+    const tot=cartellino(String(d[0]+d[1]),d[0]===d[1]?'#ffc400':'#b4472a',d[0]===d[1]?'#1d1b2e':'#fbf6ea');
+    tot.position.copy(meta_);scena.add(tot);particelle.polvere(meta_);
+    await tween(420,t=>tot.scale.setScalar(1.55*Math.max(.05,molla(t))));
+    await tween(650,()=>{});
+    tween(350,t=>{tot.material.opacity=1-t;tot.position.y=meta_.y+t*.5;}).then(()=>getta(tot));
+  }
+
+  /* ---------- soldi sopra la pedina ---------- */
+  function soldi(id,q){
+    const v=pedine.get(id);if(!v||!q) return;
+    const testo=(q>0?'+':'−')+Math.abs(q)+' €';
+    const t=tela(512,160,x=>{
+      x.font='700 108px Jost, sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
+      x.lineWidth=26;x.strokeStyle='#fbf6ea';x.strokeText(testo,256,86,480);x.fillStyle=q>0?'#1f8a46':'#c23a1e';x.fillText(testo,256,86,480);
+    });
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true,fog:false}));s.renderOrder=9;
+    const p=v.m.position.clone();s.position.copy(p);scena.add(s);
+    /* due importi di fila sulla stessa pedina si impilano invece di sovrapporsi */
+    const piano=v.scritte||0;v.scritte=piano+1;
+    /* piu' la telecamera e' lontana, piu' la scritta e' grande */
+    const g=Math.max(.95,Math.min(2.6,cam.position.distanceTo(p)*.13)),base=v.m.scale.x;
+    particelle.monete(p,q>0);
+    tween(1800,u=>{
+      s.position.y=p.y+.9+liscio(Math.min(1,u*1.6))*.9+piano*g*.55;
+      const k=g*Math.max(.05,molla(Math.min(1,u*3.5)));s.scale.set(k*1.6,k*.5,1);
+      s.material.opacity=u<.75?1:(1-u)*4;
+      if(u<.4){
+        if(q>0) v.m.position.y=p.y+Math.abs(Math.sin(u/.4*Math.PI*2))*.3;
+        else v.m.position.x=p.x+Math.sin(u*90)*.07*(1-u/.4);
+      } else {v.m.position.x=p.x;v.m.position.y=p.y;}
+      v.m.scale.y=base;
+    }).then(()=>{getta(s);v.scritte--;});
+  }
+
+  /* ---------- festa al passaggio dal VIA ---------- */
+  let inFesta=0;
+  function festa(){
+    inFesta=performance.now()+2600;
+    particelle.coriandoli(punto(0,-.1,-.8,1.3));
+  }
+
+  /* ---------- carte: dal mazzo allo schermo e di nuovo in fondo al mazzo ---------- */
+  function faccia(m,testo){
+    return tela(1050,700,(x,W,H)=>{
+      x.fillStyle='#fbf6ea';x.fillRect(0,0,W,H);grana(x,W,H);
+      x.strokeStyle=m.colore;x.lineWidth=26;x.strokeRect(30,30,W-60,H-60);x.lineWidth=5;x.strokeRect(62,62,W-124,H-124);
+      x.textAlign='center';x.textBaseline='middle';spazia(x,'12px');x.font=`600 44px ${TESTO}`;x.fillStyle=m.colore;x.fillText(m.titolo.toUpperCase(),W/2,142);
+      spazia(x,'0px');x.fillRect(W/2-60,190,120,5);
+      let px=84,l;
+      do{x.font=`700 ${px}px ${TITOLI}`;l=righe(x,testo,W-220);px-=4;}while(px>36&&l.length*(px+22)>360);
+      x.fillStyle=INCHIOSTRO;l.forEach((r,k)=>x.fillText(r,W/2,420+(k-(l.length-1)/2)*(px+22)));
+    });
+  }
+  async function carta(tipo,testo,lettura){
+    const m=mazzi[tipo],c=new THREE.Group();
+    const fronte=new THREE.MeshBasicMaterial({map:faccia(m,testo),fog:false,transparent:true}),
+      retro=new THREE.MeshBasicMaterial({map:m.dorso,fog:false,transparent:true});
+    const g1=new THREE.PlaneGeometry(2.1,1.4),g2=new THREE.PlaneGeometry(2.1,1.4);g2.rotateY(Math.PI);g2.rotateZ(Math.PI);
+    c.add(new THREE.Mesh(g1,fronte),new THREE.Mesh(g2,retro));
+    const davanti=si=>c.children.forEach(o=>{o.renderOrder=si?12:0;o.material.depthTest=!si;});
+    const sdraiata=new THREE.Quaternion().setFromAxisAngle(V(0,1,0),m.rot).multiply(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2));
+    const cima=V(m.x,m.base+.385,m.z),su=V(m.x,m.base+1.3,m.z);
+    /* il punto davanti alla telecamera, abbastanza lontano da starci tutta anche sul telefono */
+    const schermo=()=>V(0,0,-Math.max(3.4,2.5/(.768*cam.aspect))).applyQuaternion(cam.quaternion).add(cam.position);
+    inquadra({x:6.2,z:m.z*.6,r:13,phi:.55,th:0});
+    c.position.copy(cima);c.quaternion.copy(sdraiata);scena.add(c);
+    await tween(420,()=>{});
+    await tween(380,t=>c.position.lerpVectors(cima,su,liscio(t)));
+    davanti(true);
+    await tween(750,t=>{const u=liscio(t);c.position.lerpVectors(su,schermo(),u);c.quaternion.slerpQuaternions(sdraiata,cam.quaternion,u);});
+    await tween(lettura,()=>{c.position.copy(schermo());c.quaternion.copy(cam.quaternion);});
+    /* torna accanto al mazzo, che si alza e la riceve sotto */
+    const fianco=V(m.x+2.35,m.base+.03,m.z),sotto=V(m.x,m.base+.03,m.z),qa=c.quaternion.clone();
+    let pa=c.position.clone();
+    await tween(700,t=>{const u=liscio(t);c.position.lerpVectors(pa,fianco,u);c.position.y+=Math.sin(u*Math.PI)*.8;c.quaternion.slerpQuaternions(qa,sdraiata,u);if(t>.6) davanti(false);});
+    davanti(false);
+    await tween(230,t=>m.d.position.y=liscio(t)*.3);
+    await tween(420,t=>c.position.lerpVectors(fianco,sotto,liscio(t)));
+    await tween(230,t=>m.d.position.y=(1-liscio(t))*.3);
+    scena.remove(c);for(const o of c.children){o.geometry.dispose();o.material.dispose();}
+    fronte.map.dispose();
+  }
+
   let w=0,h=0,prima=performance.now();
   function disegna(t){
     requestAnimationFrame(disegna);
@@ -383,6 +484,8 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
     const v=pedine.get(diTurno);anello.visible=!!v;
     if(v){anello.position.set(v.m.position.x,.09,v.m.position.z);anello.scale.setScalar(1+Math.sin(t/250)*.08);}
     mappa.onda(t);
+    const ora_=performance.now(),festosa=ora_<inFesta;
+    LUCI.forEach((l,k)=>l.emissiveIntensity=festosa?(Math.floor(ora_/110)%3===k?2.4:.15):.55+.55*Math.max(0,Math.sin(ora_/420+k*2.09)));
     if(banconota) banconota.children[1].position.y=.85+Math.sin(t/350)*.08;
     renderer.render(scena,cam);
   }
@@ -390,8 +493,9 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
   document.addEventListener('visibilitychange',()=>{if(document.hidden) for(const a of [...attive]) a.chiudi();});
 
   return {
-    sincronizza,evidenzia,costruzione,suMappa,cammina,arresta,pausa,panoramica,suDadi,suCasella,mostraSoldi,impostaModo,
-    lancia:d=>{ultimoDado=String(d);return dadi.lancia(d);},
+    sincronizza,evidenzia,costruzione,suMappa,cammina,arresta,pausa,panoramica,suCasella,mostraSoldi,impostaModo,
+    lancia:d=>{ultimoDado=String(d);suDadi(dadi.scegli());return dadi.lancia(d);},
+    somma,soldi,carta,festa,
     turno:id=>diTurno=id,
     velocita:v=>velocita=v,
     onLibera:f=>onLibera=f

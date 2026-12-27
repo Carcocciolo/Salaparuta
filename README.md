@@ -28,4 +28,4 @@ Aprire index.html con un doppio clic non funziona: serve un server (GitHub Pages
 
 Mappa del paese: © contributori OpenStreetMap (ODbL). Per aggiornarla: openstreetmap.org → Esporta, poi `python3 -I strumenti/converti.py map.osm js/mappa-dati.js`.
 
-Quando pubblichi una modifica a js/ o css/, aumenta il numero `?v=8` in index.html e negli import (tutti uguali), così i telefoni non usano la copia vecchia.
+Quando pubblichi una modifica a js/ o css/, aumenta il numero `?v=9` in index.html e negli import (tutti uguali), così i telefoni non usano la copia vecchia.
