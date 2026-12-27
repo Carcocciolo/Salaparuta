@@ -1,11 +1,11 @@
 /* Tavolo 3D, telecamera e animazioni. */
 import * as THREE from '../lib/three.module.min.js';
-import {C,GRUPPI} from './data.js?v=6';
-import {creaPedina} from './pawns.js?v=6';
-import {creaDadi} from './dice.js?v=6';
-import {MODELLI,tela,compatta} from './modelli.js?v=6';
-import {creaMappa} from './mappa.js?v=6';
-import {legno,grana,creaParticelle} from './effetti.js?v=6';
+import {C,GRUPPI} from './data.js?v=7';
+import {creaPedina} from './pawns.js?v=7';
+import {creaDadi} from './dice.js?v=7';
+import {MODELLI,tela,compatta} from './modelli.js?v=7';
+import {creaMappa} from './mappa.js?v=7';
+import {legno,grana,creaParticelle} from './effetti.js?v=7';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const lato=i=>Math.floor(i/10);
@@ -78,7 +78,7 @@ function centro(){
     x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
     x.font='italic 800 210px Georgia,serif';x.lineWidth=26;x.strokeStyle='#14102b';
     x.strokeText('SALASPERDUTA',S/2,py(4.15),S-180);x.fillStyle='#ffd500';x.fillText('SALASPERDUTA',S/2,py(4.15),S-180);
-    x.font='600 34px system-ui';x.fillStyle='#ffffffcc';x.fillText('posizioni delle vie: © contributori OpenStreetMap',S/2,S-40);
+    x.font='600 34px system-ui';x.fillStyle='#ffffffcc';x.textAlign='left';x.fillText('strade ed edifici: © contributori OpenStreetMap',60,S-48);x.textAlign='center';
     grana(x,S,S);
     x.strokeStyle='#14102b';x.lineWidth=20;x.strokeRect(10,10,S-20,S-20);
   });
@@ -145,7 +145,7 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
   const suDadi=()=>inquadra({x:0,z:2.9,r:10,phi:.6,th:0});
   function suMappa(i){
     const v=i!==undefined&&mappa.pos(i);
-    inquadra(v?{x:v.x,z:v.z,r:6.5,phi:.6,th:0}:{x:0,z:-1.2,r:12.5,phi:.55,th:0});
+    inquadra(v?{x:v.x,z:v.z,r:4.8,phi:.55,th:0}:{x:0,z:-1.35,r:11,phi:.5,th:0});
   }
   function suCasella(i,vicino=6.2){
     const p=punto(i,0,-.7);vicino+=2;
@@ -154,7 +154,7 @@ export function creaScena(contenitore,alClick,{alHover=()=>{},alRimbalzo=()=>{},
   function impostaModo(m){
     modo=m;
     if(m==='alto') Object.assign(meta,{x:0,z:0,r:24,phi:.02,th:0});
-    if(m==='paese') Object.assign(meta,{x:0,z:-1.2,r:12.5,phi:.55,th:0});
+    if(m==='paese') Object.assign(meta,{x:0,z:-1.35,r:11,phi:.5,th:0});
     if(m==='auto') panoramica();
   }
 
