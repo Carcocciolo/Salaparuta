@@ -1,9 +1,9 @@
 /* La mappa 3D di Salaparuta al centro del tabellone, con strade ed edifici veri
    (contributori OpenStreetMap). Il nord e' a destra, cosi' il paese riempie il tavolo. */
 import * as THREE from '../lib/three.module.min.js';
-import {C} from './data.js?v=10';
-import DATI from './mappa-dati.js?v=10';
-import {tela,mat,cil,cono,box,compatta} from './modelli.js?v=10';
+import {C} from './data.js?v=11';
+import DATI from './mappa-dati.js?v=11';
+import {tela,mat,cil,cono,box,compatta} from './modelli.js?v=11';
 
 /* riquadro del tavolo occupato dalla mappa */
 export const AREA={x0:-4.93,x1:4.93,z0:-4.93,z1:4.93};
@@ -53,9 +53,9 @@ export function creaMappa(scena){
     }
     /* freccia del nord */
     x.save();x.translate(W-100,H-100);x.rotate(Math.atan2(-CG,SG));x.fillStyle='#1d1b2e';x.beginPath();x.moveTo(55,0);x.lineTo(5,-28);x.lineTo(5,28);x.fill();
-    x.font='700 56px Jost,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('N',-28,2);x.restore();
+    x.font='60px "Lilita One",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('N',-28,2);x.restore();
     /* attribuzione richiesta dalla licenza dei dati */
-    x.font='500 27px Jost,sans-serif';x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';
+    x.font='500 27px Fredoka,sans-serif';x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';
     x.lineWidth=8;x.strokeStyle='#efe6cf';x.strokeText('strade ed edifici: © contributori OpenStreetMap',30,H-30);
     x.fillStyle='#4d4658';x.fillText('strade ed edifici: © contributori OpenStreetMap',30,H-30);
   });
@@ -125,7 +125,7 @@ export function creaMappa(scena){
   }
   function etichetta(testo,x,z,ang,y,larga=.8,colore='#fff'){
     const t=new THREE.Mesh(new THREE.PlaneGeometry(larga,larga*.17),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,map:tela(512,88,q=>{
-      q.font='700 60px Jost,system-ui,sans-serif';q.textAlign='center';q.textBaseline='middle';q.lineJoin='round';
+      q.font='600 60px Fredoka,system-ui,sans-serif';q.textAlign='center';q.textBaseline='middle';q.lineJoin='round';
       q.lineWidth=16;q.strokeStyle='#14102b';q.strokeText(testo,256,46,496);q.fillStyle=colore;q.fillText(testo,256,46,496);
     })}));
     t.rotation.set(-Math.PI/2,0,-ang);t.position.set(x,y,z);t.renderOrder=2;mappa.add(t);

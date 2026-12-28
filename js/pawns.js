@@ -80,6 +80,33 @@ const FORME={
     const b=cono(g,.05,.11,GRIGIO,.18,.47,0);b.rotation.z=-Math.PI/2.6;
     const h=pezzo(g,new THREE.TorusGeometry(.1,.028,8,20,Math.PI),NERO,-.16,.38,0);h.rotation.z=Math.PI/2;
   },
+  ape(g,c){ /* il tre ruote da campagna */
+    ruota(g,.09,.06,.25,0);for(const z of [-.17,.17]) ruota(g,.1,.07,-.18,z);
+    box(g,.22,.27,.27,c,.12,.3,0);sfera(g,.12,c,.21,.27,0,.8,1,1.1);box(g,.02,.11,.21,0xbfe3f2,.235,.37,0);
+    box(g,.32,.05,.3,c,-.17,.2,0);for(const z of [-.15,.15]) box(g,.32,.1,.03,c,-.17,.27,z);box(g,.03,.1,.3,c,-.32,.27,0);
+    for(const [x,y,z] of [[-.22,.27,-.05],[-.12,.27,.06],[-.18,.33,.02]]) sfera(g,.065,ARANCIO,x,y,z);
+    sfera(g,.035,0xfff3b0,.31,.27,0);
+  },
+  cannolo(g,c){
+    const k=new THREE.Group();g.add(k);k.position.y=.2;k.rotation.set(0,.5,.18);
+    const scorza=cil(k,.14,.14,.44,0xd9913f,0,0,0);scorza.rotation.z=Math.PI/2;
+    for(const x of [-.1,.02,.13]){const a=pezzo(k,new THREE.TorusGeometry(.14,.022,8,20),0xb8702a,x,0,0);a.rotation.set(0,Math.PI/2,.3);}
+    for(const x of [-.24,.24]){sfera(k,.115,BIANCO,x,0,0,.8,1,1);for(const [y,z] of [[.06,.05],[-.02,-.07],[-.06,.03]]) sfera(k,.022,0x4a2a18,x*1.3,y,z);}
+    sfera(k,.06,c,.33,.04,0);
+  },
+  coppola(g,c){
+    sfera(g,.26,c,-.03,.19,0,1.15,.5,1.05);
+    cil(g,.23,.23,.08,c,0,.14,0);
+    const v=cil(g,.17,.17,.035,c,.23,.14,0);v.scale.set(.9,1,1.2);v.rotation.z=-.12;
+    sfera(g,.035,NERO,-.03,.32,0,1,.6,1);
+    const n=pezzo(g,new THREE.TorusGeometry(.235,.018,8,28),NERO,0,.16,0);n.rotation.x=Math.PI/2;
+  },
+  ficodindia(g,c){
+    cil(g,.17,.13,.14,0xc8673c,0,.07,0);cil(g,.19,.19,.04,0xc8673c,0,.15,0);
+    const pala=(x,y,z,r,a)=>{const m=sfera(g,r,0x4caf50,x,y,z,.85,1.15,.35);m.rotation.z=a;};
+    pala(0,.32,0,.15,0);pala(-.14,.49,0,.11,.6);pala(.13,.52,.02,.12,-.5);
+    for(const [x,y] of [[-.21,.61],[.2,.66],[.11,.68]]) sfera(g,.042,c,x,y,0,.8,1.25,.8);
+  },
   dado(g,c){
     const cubo=new THREE.Group();g.add(cubo);cubo.position.y=.32;cubo.rotation.set(0,.6,0);
     pezzo(cubo,new THREE.BoxGeometry(.36,.36,.36),c,0,0,0);
@@ -103,7 +130,14 @@ export function creaPedina(tipo,colore,conBase=true){
 }
 
 /* miniature per i menu, disegnate con un solo renderer */
-export function miniature(tipi,colore='#b9532f'){
+/* come le pedine di metallo: stessi chiaroscuri, ma in grigio */
+function argenta(o){
+  o.traverse(m=>{if(!m.isMesh) return;
+    const c=m.material.color,l=Math.sqrt(.3*c.r+.6*c.g+.1*c.b);
+    m.material=mat(new THREE.Color().setScalar(.09+l*.55),{metalness:.5,roughness:.32});});
+  return o;
+}
+export function miniature(tipi,colore='#b9532f',grigie=false){
   const out={};
   try{
     const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setSize(128,128);
@@ -112,7 +146,7 @@ export function miniature(tipi,colore='#b9532f'){
     scena.add(new THREE.HemisphereLight(0xffffff,0x665544,2.2));
     const sole=new THREE.DirectionalLight(0xffffff,1.6);sole.position.set(2,3,1);scena.add(sole);
     for(const t of tipi){
-      const p=creaPedina(t,colore,false);scena.add(p);r.render(scena,cam);
+      const p=creaPedina(t,colore,false);if(grigie) argenta(p);scena.add(p);r.render(scena,cam);
       out[t]=r.domElement.toDataURL();scena.remove(p);
     }
     r.dispose();r.forceContextLoss();

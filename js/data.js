@@ -1,6 +1,6 @@
 
-export const PEDINE=['macchina','motore','gatto','cane','trattore','pinguino','capra','moka'];
-export const NOMI_PEDINE={macchina:'Macchina',motore:'Motore',gatto:'Gatto',cane:'Cane',trattore:'Trattore',pinguino:'Pinguino',capra:'Capra',moka:'Moka',dado:'Dado'};
+export const PEDINE=['macchina','motore','gatto','cane','trattore','pinguino','capra','moka','ape','cannolo','coppola','ficodindia'];
+export const NOMI_PEDINE={macchina:'Macchina',motore:'Motore',gatto:'Gatto',cane:'Cane',trattore:'Trattore',pinguino:'Pinguino',capra:'Capra',moka:'Moka',ape:'Lapa',cannolo:'Cannolo',coppola:'Coppola',ficodindia:'Ficodindia',dado:'Dado'};
 /* easter egg: tocca queste pedine in quest'ordine nella schermata iniziale */
 export const SEGRETO=['gatto','cane','pinguino','trattore'];
 export const MAX_CASE=32, MAX_ALBERGHI=12, PERSI_IN_PIAZZA=20;

@@ -1,6 +1,6 @@
 /* Modelli 3D delle caselle speciali. Coordinate locali: +z verso il bordo esterno, y in alto. */
 import * as THREE from '../lib/three.module.min.js';
-import {tegole} from './effetti.js?v=10';
+import {tegole} from './effetti.js?v=11';
 
 const mats=new Map();
 export const mat=(c,o)=>{
@@ -27,7 +27,7 @@ export function tetto(g,w,d,h,c,x,y,z){
 function insegna(g,testo,w,h,fondo,colore,x,y,z){
   const t=tela(512,Math.round(512*h/w),(q,W,H)=>{
     q.fillStyle=fondo;q.fillRect(0,0,W,H);q.strokeStyle=colore;q.lineWidth=12;q.strokeRect(10,10,W-20,H-20);
-    q.fillStyle=colore;q.textAlign='center';q.textBaseline='middle';q.font=`700 ${H*.62}px Jost,sans-serif`;q.fillText(testo,W/2,H*.54,W-50);
+    q.fillStyle=colore;q.textAlign='center';q.textBaseline='middle';q.font=`${H*.66}px "Lilita One",sans-serif`;q.fillText(testo,W/2,H*.54,W-50);
   });
   const lato=mat(fondo);
   return pezzo(g,new THREE.BoxGeometry(w,h,.04),[lato,lato,lato,lato,new THREE.MeshBasicMaterial({map:t}),lato],x,y,z);

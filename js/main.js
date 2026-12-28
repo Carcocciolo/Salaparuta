@@ -1,12 +1,12 @@
 /* Menu, interfaccia di gioco e collegamento fra regole, scena 3D, rete e bot. */
-import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=10';
-import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=10';
-import {mossaBot} from './bot.js?v=10';
-import {creaScena} from './scene.js?v=10';
-import {miniature} from './pawns.js?v=10';
-import {ospita,entra,codiceNuovo} from './net.js?v=10';
-import {suoni,eMuto,cambiaMuto} from './audio.js?v=10';
-import {patrimonio,riepilogo} from './statistiche.js?v=10';
+import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=11';
+import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=11';
+import {mossaBot} from './bot.js?v=11';
+import {creaScena} from './scene.js?v=11';
+import {miniature} from './pawns.js?v=11';
+import {ospita,entra,codiceNuovo} from './net.js?v=11';
+import {suoni,eMuto,cambiaMuto} from './audio.js?v=11';
+import {patrimonio,riepilogo} from './statistiche.js?v=11';
 
 const $=q=>document.querySelector(q);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -29,16 +29,16 @@ let ultimoTurno=null,filtro='tutto',latenza=null,statViste=false;
 function avviso(t){$('#avviso').hidden=!t;$('#avviso').textContent=t||'';}
 
 /* i font servono anche alle scritte disegnate sul tavolo */
-await Promise.race([Promise.all(['600 40px Jost','italic 900 40px "Bodoni Moda"','italic 700 40px "Bodoni Moda"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
+await Promise.race([Promise.all(['600 40px Fredoka','40px "Lilita One"'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
 
 /* ---------- menu ---------- */
 const COLORE_MENU='#b9532f';
-const foto=miniature([...PEDINE,'dado'],COLORE_MENU);
+const foto=miniature([...PEDINE,'dado'],COLORE_MENU),grigie=miniature([...PEDINE,'dado'],COLORE_MENU,true);
 let scelta=PEDINE[0],sequenza=[],sbloccato=!!leggi('localStorage','sp2-dado');
 const figura=t=>foto[t]?`<img src="${foto[t]}" alt="">`:'';
 function disegnaPedine(nuova){
   $('#pedine').innerHTML=[...PEDINE,...(sbloccato?['dado']:[])].map(t=>
-    `<button type="button" data-pedina="${t}" class="${t===scelta?'sel':''} ${t===nuova?'nuova':''}">${figura(t)}${NOMI_PEDINE[t]}</button>`).join('');
+    `<button type="button" data-pedina="${t}" class="${t===scelta?'sel':''} ${t===nuova?'nuova':''}"><img src="${grigie[t]||''}" alt="">${NOMI_PEDINE[t]}</button>`).join('');
 }
 $('#pedine').onclick=e=>{
   const b=e.target.closest('[data-pedina]');if(!b) return;
@@ -387,10 +387,11 @@ function barra(){
     }
   }
   const r=rapida();
+  const scambio=!r||s.phase!=='play'||s.trade||vivi(s).length<2?'':'<button class="scambio" data-scambio><svg viewBox="0 0 24 24"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4"/></svg>Proponi scambio</button>';
   /* se basta un tocco, resta solo un suggerimento che non ruba spazio */
   const semplice=r&&!az&&s.phase!=='end';
   $('#barra').className=semplice||(!az&&s.phase==='play'&&!s.auction&&me.money>=0)?'sottile':'';
-  $('#barra').innerHTML=r?`<div class="tocca">${r.t}</div>${az?`<div class="azioni">${az}</div>`:''}`:`<div>${testo}</div>${az?`<div class="azioni">${az}</div>`:''}`;
+  $('#barra').innerHTML=r?`<div class="tocca">${r.t}</div>${az||scambio?`<div class="azioni">${az}${scambio}</div>`:''}`:`<div>${testo}</div>${az?`<div class="azioni">${az}</div>`:''}`;
 }
 const genere=t=>/pesca:/.test(t)?'carte':/compra|asta|costruisce|scambio|Affare|ipoteca|riscatta|vende/i.test(t)?'affari':/€|rosso|fallito/.test(t)?'soldi':'altro';
 function proprieta(){
@@ -479,6 +480,7 @@ function finestre(){
 
 /* ---------- comandi ---------- */
 document.addEventListener('click',e=>{
+  if(e.target.closest('[data-scambio]')){chiudiPannelli();formScambio();return;}
   const b=e.target.closest('[data-a]');
   if(b){
     if(b.dataset.a==='esci'){togli('sessionStorage','sp2-sessione');location.href=location.pathname;return;}
