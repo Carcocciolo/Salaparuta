@@ -1,9 +1,9 @@
 /* La mappa 3D di Salaparuta al centro del tabellone, con strade ed edifici veri
    (contributori OpenStreetMap). Il nord e' a destra, cosi' il paese riempie il tavolo. */
 import * as THREE from '../lib/three.module.min.js';
-import {C} from './data.js?v=11';
-import DATI from './mappa-dati.js?v=11';
-import {tela,mat,cil,cono,box,compatta} from './modelli.js?v=11';
+import {C} from './data.js?v=12';
+import DATI from './mappa-dati.js?v=12';
+import {tela,mat,pezzo,cil,cono,box,compatta} from './modelli.js?v=12';
 
 /* riquadro del tavolo occupato dalla mappa */
 export const AREA={x0:-4.93,x1:4.93,z0:-4.93,z1:4.93};
@@ -35,29 +35,30 @@ export function creaMappa(scena){
   const LA=AREA.x1-AREA.x0,AL=AREA.z1-AREA.z0,PX=2048/LA;
   const suolo=tela(2048,Math.round(AL*PX),(x,W,H)=>{
     const P=([a,b])=>[(a-AREA.x0)*PX,(b-AREA.z0)*PX];
-    x.fillStyle='#efe6cf';x.fillRect(0,0,W,H);
-    for(let k=0;k<1400;k++){x.fillStyle=['#e6dcc0','#f5eedb','#dfe0b4'][k%3];x.fillRect((k*397)%W,(k*631)%H,26,14);}
-    const COL={grass:'#b5cf7c',park:'#8fbf6a',wood:'#5f9a55',vineyard:'#cdbd6c',meadow:'#c2d587',water:'#7fc4d8',square:'#f7ecd2',pitch:'#e09a6a',playground:'#e9bc6f',residential:'#e6d9ba',retail:'#eccfa6',religious:'#f7ecd2',military:'#cfd0dc'};
+    x.fillStyle='#8fdc5a';x.fillRect(0,0,W,H);
+    for(let r=0;r*128<H;r++) for(let c=0;c*128<W;c++) if((r+c)%2){x.fillStyle='#9ce466';x.fillRect(c*128,r*128,128,128);}
+    for(let k=0;k<900;k++){x.fillStyle=['#ffffffaa','#fff27acc','#63bf3a99'][k%3];x.beginPath();x.arc((k*397+k*k*7)%W,(k*631)%H,k%3===2?9:5,0,7);x.fill();}
+    const COL={grass:'#7fd34a',park:'#5cc444',wood:'#35a847',vineyard:'#d9e45a',meadow:'#a6e65c',water:'#3fc3ff',square:'#fff0c4',pitch:'#ff9a55',playground:'#ffc44d',residential:'#ffe8ae',retail:'#ffd79a',religious:'#fff0c4',military:'#d6ddf5'};
     const ordine=['residential','vineyard','meadow','grass','park','wood','retail','religious','military','square','pitch','playground','water'];
     for(const uso of ordine) for(const [u,l] of DATI.terreni){
       if(u!==uso) continue;
-      x.fillStyle=COL[u];x.beginPath();conv(l).forEach((p,k)=>x[k?'lineTo':'moveTo'](...P(p)));x.fill();
+      x.fillStyle=COL[u];x.strokeStyle='#ffffff99';x.lineWidth=7;x.lineJoin='round';x.beginPath();conv(l).forEach((p,k)=>x[k?'lineTo':'moveTo'](...P(p)));x.closePath();x.fill();x.stroke();
     }
     x.lineJoin=x.lineCap='round';
-    for(const [colore,extra] of [['#6b6257',5],['#fffcf2',0]]){
+    for(const [colore,extra,giu] of [['#2f6b2a44',13,7],['#4a6fa8',11,0],['#ffffff',0,0]]){
       x.strokeStyle=colore;
       for(const s of strade){
-        x.lineWidth=[5,13,19][s.cl]+extra;x.beginPath();
-        s.p.forEach((p,k)=>x[k?'lineTo':'moveTo'](...P(p)));x.stroke();
+        x.lineWidth=[8,17,24][s.cl]+extra;x.beginPath();
+        s.p.forEach((p,k)=>{const q=P(p);x[k?'lineTo':'moveTo'](q[0],q[1]+giu);});x.stroke();
       }
     }
     /* freccia del nord */
-    x.save();x.translate(W-100,H-100);x.rotate(Math.atan2(-CG,SG));x.fillStyle='#1d1b2e';x.beginPath();x.moveTo(55,0);x.lineTo(5,-28);x.lineTo(5,28);x.fill();
+    x.save();x.translate(W-100,H-100);x.rotate(Math.atan2(-CG,SG));x.fillStyle='#e8323c';x.beginPath();x.moveTo(55,0);x.lineTo(5,-28);x.lineTo(5,28);x.fill();
     x.font='60px "Lilita One",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('N',-28,2);x.restore();
     /* attribuzione richiesta dalla licenza dei dati */
     x.font='500 27px Fredoka,sans-serif';x.textAlign='left';x.textBaseline='middle';x.lineJoin='round';
-    x.lineWidth=8;x.strokeStyle='#efe6cf';x.strokeText('strade ed edifici: © contributori OpenStreetMap',30,H-30);
-    x.fillStyle='#4d4658';x.fillText('strade ed edifici: © contributori OpenStreetMap',30,H-30);
+    x.lineWidth=8;x.strokeStyle='#ffffff';x.strokeText('strade ed edifici: © contributori OpenStreetMap',30,H-30);
+    x.fillStyle='#14346b';x.fillText('strade ed edifici: © contributori OpenStreetMap',30,H-30);
   });
   const piano=new THREE.Mesh(new THREE.PlaneGeometry(LA,AL),new THREE.MeshStandardMaterial({map:suolo,roughness:.95}));
   piano.rotation.x=-Math.PI/2;piano.position.set(cx,SUOLO,cz);piano.receiveShadow=true;mappa.add(piano);
@@ -68,7 +69,11 @@ export function creaMappa(scena){
     return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dz*t);
   };
   const segmenti=VIE.map(v=>strade.filter(s=>s.nome===v.nome).flatMap(s=>s.p.slice(1).map((b,k)=>[s.p[k],b])));
-  const gruppi=VIE.map(()=>({muri:[],tetti:[]})),altri={muri:[],tetti:[]},chiese={muri:[],tetti:[]};
+  const vuoto=()=>({muri:[],tetti:[],cMuri:[],cTetti:[]});
+  const gruppi=VIE.map(vuoto),altri=vuoto(),chiese=vuoto();
+  const colori=l=>l.map(c=>new THREE.Color(c));
+  const MURI=colori(['#ffffff','#fff1c9','#ffe0ec','#dcf2ff','#ffe9a8']),TETTI=colori(['#ff5a47','#ff8a1f','#ff5a47','#ffc21a','#2f9bff','#ff6fa5','#e8452f']);
+  const [CHIESA_MURO,CHIESA_TETTO]=colori(['#fff3b0','#8b46ff']);
   DATI.edifici.forEach(([tipo,l],n)=>{
     const p=conv(l);
     const c=p.reduce((a,q)=>[a[0]+q[0]/p.length,a[1]+q[1]/p.length],[0,0]);
@@ -76,21 +81,25 @@ export function creaMappa(scena){
     let g=altri,min=42*scala;
     if(tipo===1) g=chiese;
     else segmenti.forEach((s,k)=>{for(const [a,b] of s){const d=distanza(c,a,b);if(d<min){min=d;g=gruppi[k];}}});
-    const y=SUOLO+(tipo===1?.26:.07+(n%5)*.014);
+    const y=SUOLO+(tipo===1?.3:.11+(n%5)*.022),colmo=y+(tipo===1?.2:.085);
+    const muro=tipo===1?CHIESA_MURO:MURI[(n*7)%MURI.length],tinta=tipo===1?CHIESA_TETTO:TETTI[(n*11+(n>>3))%TETTI.length];
     p.forEach((a,k)=>{
       const b=p[(k+1)%p.length];
       g.muri.push(a[0],SUOLO,a[1],b[0],SUOLO,b[1],b[0],y,b[1], a[0],SUOLO,a[1],b[0],y,b[1],a[0],y,a[1]);
+      for(let q=0;q<6;q++) g.cMuri.push(muro.r,muro.g,muro.b);
+      /* una falda per lato, fino al colmo in mezzo */
+      g.tetti.push(a[0],y,a[1],c[0],colmo,c[1],b[0],y,b[1]);
+      for(let q=0;q<3;q++) g.cTetti.push(tinta.r,tinta.g,tinta.b);
     });
-    for(const t of THREE.ShapeUtils.triangulateShape(p.map(q=>new THREE.Vector2(...q)),[]))
-      for(const k of [t[0],t[2],t[1]]) g.tetti.push(p[k][0],y,p[k][1]);
   });
-  function solido(vertici,materiale){
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertici,3));geo.computeVertexNormals();
+  function solido(vertici,materiale,tinte){
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertici,3));
+    if(tinte) geo.setAttribute('color',new THREE.Float32BufferAttribute(tinte,3));geo.computeVertexNormals();
     const m=new THREE.Mesh(geo,materiale);m.castShadow=m.receiveShadow=true;return m;
   }
   const nuovo=(color,extra)=>new THREE.MeshStandardMaterial({color,roughness:.7,side:THREE.DoubleSide,flatShading:true,...extra});
-  mappa.add(solido(altri.muri,nuovo('#fff0d2')),solido(altri.tetti,nuovo('#d9774f')));
-  mappa.add(solido(chiese.muri,nuovo('#ffd978')),solido(chiese.tetti,nuovo('#1f55ff')));
+  const dipinto=nuovo('#ffffff',{vertexColors:true,emissive:'#ffffff',emissiveIntensity:.04});
+  for(const g of [altri,chiese]) mappa.add(solido(g.muri,dipinto,g.cMuri),solido(g.tetti,dipinto,g.cTetti));
 
   /* nastro lungo una strada, per colorarla quando viene comprata */
   function nastro(segs,largo,y,materiale){
@@ -123,10 +132,13 @@ export function creaMappa(scena){
     if(meglio.ang<=-Math.PI/2) meglio.ang+=Math.PI;
     return meglio;
   }
-  function etichetta(testo,x,z,ang,y,larga=.8,colore='#fff'){
+  function etichetta(testo,x,z,ang,y,larga=.8,fondo='#fff'){
     const t=new THREE.Mesh(new THREE.PlaneGeometry(larga,larga*.17),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,depthTest:false,map:tela(512,88,q=>{
-      q.font='600 60px Fredoka,system-ui,sans-serif';q.textAlign='center';q.textBaseline='middle';q.lineJoin='round';
-      q.lineWidth=16;q.strokeStyle='#14102b';q.strokeText(testo,256,46,496);q.fillStyle=colore;q.fillText(testo,256,46,496);
+      q.font='600 52px Fredoka,system-ui,sans-serif';q.textAlign='center';q.textBaseline='middle';
+      const w=Math.min(496,q.measureText(testo).width+48),a=256-w/2,b=256+w/2;
+      q.beginPath();q.moveTo(a+36,6);q.arcTo(b,6,b,78,36);q.arcTo(b,78,a,78,36);q.arcTo(a,78,a,6,36);q.arcTo(a,6,b,6,36);q.closePath();
+      q.fillStyle=fondo;q.fill();q.lineWidth=7;q.strokeStyle='#14346b';q.stroke();
+      q.fillStyle='#14346b';q.fillText(testo,256,45,w-30);
     })}));
     t.rotation.set(-Math.PI/2,0,-ang);t.position.set(x,y,z);t.renderOrder=2;mappa.add(t);
   }
@@ -137,15 +149,15 @@ export function creaMappa(scena){
   for(const k of ordine){
     const v=VIE[k],segs=segmenti[k],n=postoNome(segs);if(!n) continue;
     const [x,z]=n.p;
-    const strada=nuovo('#ffffff',{roughness:.5}),tetti=nuovo('#e0663a');
+    const strada=nuovo('#ffffff',{roughness:.5}),tetti=nuovo('#ffffff');
     const linea=nastro(segs,.085,SUOLO+.012,strada);linea.visible=false;
-    const case_=new THREE.Group();case_.add(solido(gruppi[k].muri,nuovo('#fff6e0')),solido(gruppi[k].tetti,tetti));
+    const case_=new THREE.Group();const coperture=solido(gruppi[k].tetti,dipinto,gruppi[k].cTetti);case_.add(solido(gruppi[k].muri,dipinto,gruppi[k].cMuri),coperture);
     mappa.add(linea,case_);
     etichetta(corta(v.nome),x,z,n.ang,SUOLO+.17);
     const bandiera=new THREE.Group();bandiera.position.set(x,0,z);bandiera.visible=false;mappa.add(bandiera);
     const colore=nuovo('#ffffff');
     cil(bandiera,.012,.012,.55,'#14102b',0,.3,0,8);box(bandiera,.22,.14,.015,colore,.11,.51,0);
-    vie.set(v.i,{strada,tetti,linea,case_,bandiera,colore,x,z});
+    vie.set(v.i,{strada,tetti,coperture,linea,case_,bandiera,colore,x,z});
   }
 
   /* ---------- luoghi del paese e alberi ---------- */
@@ -155,15 +167,18 @@ export function creaMappa(scena){
     const d=LUOGHI[nome];if(!d) continue;
     const [x,z]=T(ruota(l[0],l[1]));if(!dentro([x,z])) continue;
     cil(arredo,.008,.008,.28,'#14102b',x,.18,z,6);cono(arredo,.07,.11,d[1],x,.34,z,10).rotation.x=Math.PI;
-    etichetta(d[0],x,z-.1,0,.56,.62,'#ffe600');
+    etichetta(d[0],x,z-.1,0,.56,.68,'#ffdd33');
   }
+  const chiome=['#22a845','#3cc043','#58cf3f'];
+  const pianta=(x,z,k,s=1)=>{
+    cil(arredo,.008,.012,.07*s,'#a86a38',x,SUOLO+.035*s,z,5);
+    pezzo(arredo,new THREE.IcosahedronGeometry(.055*s,0),mat(chiome[k%3],{flatShading:true}),x,SUOLO+.11*s,z);
+  };
+  let quante=0;
   for(const [uso,l] of DATI.terreni){
-    if(!['park','wood','vineyard','tree_row'].includes(uso)) continue;
+    if(!['park','wood','vineyard','tree_row','grass','meadow'].includes(uso)) continue;
     const p=conv(l);
-    for(let k=0;k<p.length;k+=2){
-      if(!dentro(p[k])) continue;
-      cono(arredo,.045,.11,uso==='vineyard'?'#7aa01f':'#138a3b',p[k][0],SUOLO+.06,p[k][1],7);
-    }
+    for(let k=0;k<p.length;k+=2) if(dentro(p[k])) pianta(p[k][0],p[k][1],quante++,uso==='vineyard'?.75:1.15);
   }
   compatta(arredo);
 
@@ -173,7 +188,9 @@ export function creaMappa(scena){
       for(const [i,v] of vie){
         const pr=stato.props[i],c=pr&&stato.players.find(p=>p.id===pr.owner)?.color;
         v.linea.visible=v.bandiera.visible=!!c;
-        v.tetti.color.set(c||'#e0663a');v.tetti.emissive.set(c||'#000');v.tetti.emissiveIntensity=c?.3:0;
+        /* di qualcuno: tetti tutti del suo colore */
+        v.coperture.material=c?v.tetti:dipinto;
+        if(c){v.tetti.color.set(c);v.tetti.emissive.set(c);v.tetti.emissiveIntensity=.3;}
         if(c){v.strada.color.set(c);v.strada.emissive.set(c);v.strada.emissiveIntensity=.55;v.colore.color.set(c);}
         /* con case e alberghi gli edifici della via crescono */
         const s=1+(pr?.houses||0)*.22;v.case_.scale.y=s;v.case_.position.y=SUOLO*(1-s);

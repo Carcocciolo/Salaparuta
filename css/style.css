@@ -228,3 +228,11 @@ dialog h2{color:var(--verde);text-align:center}
 @keyframes respira{50%{transform:scale(1.08)}}
 @keyframes striscia{0%{opacity:0;transform:translateY(20px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
 @keyframes sbatti{from{transform:scale(.2) rotate(-10deg);opacity:0}}
+
+/* raggi che girano dietro agli annunci e monete in volo */
+#striscione i{position:absolute;left:50%;top:50%;width:min(720px,150vw);aspect-ratio:1;z-index:-1;transform:translate(-50%,-50%);border-radius:50%;
+  background:repeating-conic-gradient(#fff6 0 10deg,#fff0 10deg 22.5deg),radial-gradient(circle,#fff9 0,#ffd42288 28%,#fff0 62%);
+  -webkit-mask:radial-gradient(circle,#000 25%,#0000 68%);mask:radial-gradient(circle,#000 25%,#0000 68%);animation:raggi 7s linear infinite}
+.moneta{position:fixed;left:0;top:0;z-index:40;width:28px;height:28px;margin:-14px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 35% 30%,#fff6a8,#ffb300);border:3px solid #a85d00;color:#a85d00;font:400 15px/22px var(--titoli);font-style:normal;text-align:center;box-shadow:0 3px 6px rgba(0,0,0,.3)}
+@keyframes raggi{to{transform:translate(-50%,-50%) rotate(360deg)}}

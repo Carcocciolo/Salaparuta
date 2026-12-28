@@ -1,6 +1,6 @@
 /* Modelli 3D delle caselle speciali. Coordinate locali: +z verso il bordo esterno, y in alto. */
 import * as THREE from '../lib/three.module.min.js';
-import {tegole} from './effetti.js?v=11';
+import {tegole} from './effetti.js?v=12';
 
 const mats=new Map();
 export const mat=(c,o)=>{

@@ -1,13 +1,14 @@
 /* Tavolo 3D, telecamera e animazioni. */
 import * as THREE from '../lib/three.module.min.js';
-import {C,GRUPPI} from './data.js?v=11';
-import {creaPedina} from './pawns.js?v=11';
-import {creaDadi} from './dice.js?v=11';
-import {MODELLI,LUCI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=11';
-import {creaMappa} from './mappa.js?v=11';
-import {grana,creaParticelle} from './effetti.js?v=11';
-import {creaFesta} from './festa.js?v=11';
-import {CICCIO,scritta,stella,moneta} from './party.js?v=11';
+import {C,GRUPPI} from './data.js?v=12';
+import {creaPedina} from './pawns.js?v=12';
+import {creaDadi} from './dice.js?v=12';
+import {MODELLI,LUCI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=12';
+import {creaMappa} from './mappa.js?v=12';
+import {grana,creaParticelle} from './effetti.js?v=12';
+import {creaFesta} from './festa.js?v=12';
+import {creaPrato} from './prato.js?v=12';
+import {CICCIO,scritta,stella,moneta} from './party.js?v=12';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const caso=a=>(Math.random()-.5)*a;
@@ -79,25 +80,9 @@ function facciaCasella(c,angolare){
   });
 }
 
-/* il prato su cui sta la tavola, con gli alberelli tutto intorno */
+/* mazzi di carte e monete posati sul prato */
 function arredaTavolo(scena){
-  const erba=tela(512,512,(x,W,H)=>{
-    for(let r=0;r<8;r++) for(let c=0;c<8;c++){x.fillStyle=(r+c)%2?'#6fce45':'#7bd850';x.fillRect(c*64,r*64,64,64);}
-    for(let n=0;n<700;n++){x.fillStyle=Math.random()<.5?'#5dbb3655':'#a5ee7055';x.fillRect(Math.random()*W,Math.random()*H,3,7);}
-  });
-  erba.wrapS=erba.wrapT=THREE.RepeatWrapping;erba.repeat.set(7,7);
-  const piano=new THREE.Mesh(new THREE.PlaneGeometry(130,130),new THREE.MeshStandardMaterial({map:erba,roughness:.9}));
-  piano.rotation.x=-Math.PI/2;piano.position.y=-.52;piano.receiveShadow=true;scena.add(piano);
-
   const g=new THREE.Group();g.position.y=-.52;scena.add(g);
-  const bosco=new THREE.Group();
-  [[-11.5,-8],[-13,-3],[-12,6],[-10,10.5],[11.5,-8.5],[13,-3.5],[12.5,5.5],[10.5,10],[-6,-11],[0,-12],[6,-11.3],[-15,1],[15,1.5]].forEach(([px,pz],k)=>{
-    const s=1+(k%3)*.25;
-    cil(bosco,.16*s,.22*s,.9*s,'#9a6436',px,.45*s,pz,8);
-    pezzo(bosco,new THREE.IcosahedronGeometry(.85*s,1),['#2fae4a','#48c23c','#1f9c56'][k%3],px,1.4*s,pz);
-    pezzo(bosco,new THREE.IcosahedronGeometry(.55*s,1),['#48c23c','#2fae4a','#48c23c'][k%3],px+.35*s,2*s,pz+.1);
-  });
-  compatta(bosco);g.add(bosco);
   /* i due mazzi di carte */
   const mazzo=(px,pz,rot,colore,titolo)=>{
     const dorso=tela(525,350,(x,W,H)=>{x.fillStyle=colore;x.fillRect(0,0,W,H);x.strokeStyle=CARTA;x.lineWidth=10;x.strokeRect(24,24,W-48,H-48);
@@ -137,9 +122,10 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
 
   /* tavolo */
   mesh(new THREE.BoxGeometry(2*(META+D)+.5,.4,2*(META+D)+.5),std(0x1f7ae0,{roughness:.35}),V(0,-.31,0));
-  const piano=mesh(new THREE.PlaneGeometry(2*META,2*META),std(0xefe6cf),V(0,.02,0));
+  const piano=mesh(new THREE.PlaneGeometry(2*META,2*META),std(0x8fdc5a),V(0,.02,0));
   piano.rotation.x=-Math.PI/2;piano.castShadow=false;
   const mazzi=arredaTavolo(scena);
+  const prato=creaPrato(scena,META+D);
   const mappa=creaMappa(scena);
 
   /* caselle, con il loro modello 3D */
@@ -169,8 +155,10 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
   }
   const pausa=ms=>tween(ms,()=>{});
   let scossa=0;
-  const dadi=creaDadi(scena,tween,(forza,doppio)=>{scossa=Math.max(scossa,forza*(doppio?.32:.12));alRimbalzo(forza);});
   const particelle=creaParticelle(scena);
+  const dadi=creaDadi(scena,tween,(forza,doppio)=>{scossa=Math.max(scossa,forza*(doppio?.32:.12));alRimbalzo(forza);},
+    (p,colore)=>particelle.scia(p,colore),
+    (p,colore)=>{particelle.stelle(V(p.x,p.y,p.z),10,2.2);festa3d.onda(V(p.x,.16,p.z),colore,1.7,.5);});
 
   /* ---------- telecamera ---------- */
   const ora={x:0,z:0,r:25,phi:.72,th:0},meta={...ora};
@@ -284,7 +272,7 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
     riordina();
     const p=v.m.position.clone();
     scossa=Math.max(scossa,.32);alRimbalzo(1);
-    particelle.polvere(p);festa3d.colonna(p,v.colore,1.1);
+    particelle.polvere(p);particelle.stelle(p,14,2.4);festa3d.colonna(p,v.colore,1.1);festa3d.onda(V(p.x,.15,p.z),'#ffffff',3.2,.8);
     await tween(300,t=>{const s=1-Math.sin(t*Math.PI)*.4;v.m.scale.y=v.m.scale.x*s;});
   }
   async function arresta(id){
@@ -312,10 +300,10 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
     const g=l[l.length-1],s=g.scale.x,y=g.position.y;
     particelle.polvere(punto(i,0,-.9,.15));
     festa3d.onda(punto(i,0,-.9,.2),0xfff1b0,1.5);festa3d.razzo(punto(i,0,-.9,3.4));
-    await tween(650,t=>{
-      const k=t-1,e=1+2.7*k*k*k+1.7*k*k; // rimbalzo oltre la misura finale
-      g.scale.setScalar(s*Math.max(.05,e));g.position.y=y+(1-t)*1.2;
-    });
+    await tween(520,t=>{g.position.y=y+(1-t*t)*5;g.rotation.y+=.28*(t<1);g.scale.setScalar(s*(1+(1-t)*1.4));});
+    g.rotation.y=angolo(lato(i));scossa=.4;alRimbalzo(1);
+    particelle.stelle(punto(i,0,-.9,.4),24,3.2);particelle.polvere(punto(i,0,-.9,.15));
+    await tween(360,t=>{const q=1+Math.sin(t*Math.PI*3)*.35*(1-t);g.scale.set(s*q,s/q,s*q);});
   }
   function edificio(p,albergo,ang){
     const g=new THREE.Group();g.position.copy(p);g.rotation.y=ang;g.scale.setScalar(1.15);extra.add(g);(costruiti[costruiti.corrente]||=[]).push(g);
@@ -458,7 +446,8 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
   function festa(){
     inFesta=performance.now()+2600;
     for(let k=0;k<4;k++) setTimeout(()=>festa3d.razzo(punto(0,caso(3),-.8+caso(2),2.6+Math.random()*1.5)),k*220);
-    particelle.coriandoli(punto(0,-.1,-.8,1.3));
+    particelle.coriandoli(punto(0,-.1,-.8,1.3));particelle.pioggia(punto(0,0,-.6,.5),46);particelle.stelle(punto(0,0,-.6,.6),26,4);
+    for(let k=0;k<3;k++) setTimeout(()=>festa3d.onda(punto(0,0,-.5,.2),'#ffc400',3.4,.7),k*200);
   }
 
   /* ---------- carte: dal mazzo allo schermo e di nuovo in fondo al mazzo ---------- */
@@ -505,11 +494,16 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
 
   async function acquisto(i,colore){
     suCasella(i,4.4);
-    await tween(420,()=>{});
-    const p=punto(i,0,0,.12);
-    festa3d.colonna(p,colore,1.8,.62);festa3d.onda(p,colore,2.8,.8);scossa=.3;
-    for(let k=0;k<3;k++) setTimeout(()=>festa3d.fuoco(V(p.x+caso(2.4),2.6+Math.random()*1.4,p.z+caso(2.4)),colore,90,2.6),k*190);
-    await tween(950,()=>{});
+    const c=new THREE.Mesh(new THREE.BoxGeometry(W*.95,.05,D*.95),[0,1,2,3,4,5].map(k=>new THREE.MeshBasicMaterial(k===2?{map:facciaCasella(C[i],false)}:{color:colore})));
+    scena.add(c);const a=angolo(lato(i)),p=punto(i,0,0,.12);
+    await tween(820,t=>{const u=t*t;c.position.set(p.x,.12+(1-u)*5.5,p.z);c.rotation.set(0,a+(1-liscio(t))*Math.PI*4,0);c.scale.setScalar(1+Math.sin(t*Math.PI)*1.1);});
+    scossa=.55;alRimbalzo(1);
+    festa3d.colonna(p,colore,1.8,.62);festa3d.onda(p,colore,2.8,.8);festa3d.onda(p,'#ffffff',4.2,.9);
+    particelle.stelle(p,30,3.6);particelle.coriandoli(p,70);
+    for(let k=0;k<4;k++) setTimeout(()=>festa3d.fuoco(V(p.x+caso(2.6),2.4+Math.random()*1.6,p.z+caso(2.6)),k%2?colore:'#ffc400',90,2.8),k*170);
+    await tween(350,t=>{const q=1+Math.sin(t*Math.PI*3)*.18*(1-t);c.scale.set(q,1,q);});
+    await tween(600,()=>{});
+    scena.remove(c);c.geometry.dispose();for(const m of c.material){m.map?.dispose();m.dispose();}
   }
   /* le monete volano da chi paga a chi incassa */
   async function pagamento(da,a){
@@ -559,7 +553,7 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
   }
   /* tiro doppio */
   function doppio(){
-    for(const p of dadi.posizioni()){festa3d.colonna(p,0xffc400,.8,.3);festa3d.onda(V(p.x,.15,p.z),0xffc400,1.4);festa3d.fuoco(V(p.x,p.y+1.6,p.z),0xffc400,36,2.6);}
+    for(const p of dadi.posizioni()){festa3d.colonna(p,0xffc400,.8,.3);festa3d.onda(V(p.x,.15,p.z),0xffc400,1.4);festa3d.fuoco(V(p.x,p.y+1.6,p.z),0xffc400,36,2.6);particelle.stelle(p,16,3.4);}
     scossa=.35;
   }
 
@@ -591,7 +585,7 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
     particelle.avanza(dt);festa3d.avanza(dt);bagliore.opacity=.65+Math.sin(t/200)*.35;
     const v=pedine.get(diTurno);anello.visible=!!v;
     if(v){anello.position.set(v.m.position.x,.09,v.m.position.z);anello.scale.setScalar(1+Math.sin(t/250)*.08);}
-    mappa.onda(t);
+    mappa.onda(t);prato.onda(t);
     const ora_=performance.now(),festosa=ora_<inFesta;
     LUCI.forEach((l,k)=>l.emissiveIntensity=festosa&&Math.floor(ora_/110)%3===k?1.1:.3);
     if(banconota) banconota.children[1].position.y=.85+Math.sin(t/350)*.08;
@@ -604,6 +598,12 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
     sincronizza,evidenzia,costruzione,suMappa,cammina,arresta,pausa,panoramica,suCasella,mostraSoldi,raddrizza,apertura,acquisto,pagamento,distribuzione,trionfo,doppio,
     lancia:d=>{ultimoDado=String(d);suDadi(dadi.scegli());return dadi.lancia(d);},
     somma,soldi,carta,festa,
+    schermo(id){
+      const v=pedine.get(id);if(!v) return null;
+      const p=v.m.position.clone();p.y+=.6;p.project(cam);
+      const b=el.getBoundingClientRect();
+      return p.z<1?{x:b.left+(p.x+1)/2*b.width,y:b.top+(1-p.y)/2*b.height}:null;
+    },
     turno:id=>diTurno=id,
     velocita:v=>velocita=v,
     qualita(v){leggera=v;renderer.shadowMap.enabled=!v;scena.traverse(o=>{if(o.material) for(const m of [].concat(o.material)) m.needsUpdate=true;});renderer.setPixelRatio(v?1:Math.min(devicePixelRatio,2));w=0;}

@@ -47,6 +47,10 @@ export function creaParticelle(scena){
     pezzi.push({o,v,g,vita,suolo,eta:0,giro:4+Math.random()*9});
   }
   const caso=a=>(Math.random()-.5)*a;
+  const punta=new THREE.Shape();
+  for(let k=0;k<10;k++){const a=k*Math.PI/5+Math.PI/2,r=k%2?.07:.16;punta[k?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r);}
+  const gStella=new THREE.ShapeGeometry(punta);
+  const gialli=['#ffd400','#fff27a','#ff9d00','#ffffff'].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
   return {
     /* monete che piovono sulla pedina (incasso) o che le schizzano via (pagamento) */
     monete(p,incasso){
@@ -54,6 +58,13 @@ export function creaParticelle(scena){
         if(incasso) lancia(gMoneta,oro,new THREE.Vector3(p.x+caso(.5),p.y+1.9+k*.13,p.z+caso(.5)),new THREE.Vector3(0,-1.6,0),4,1.2,p.y+.3);
         else lancia(gMoneta,oro,new THREE.Vector3(p.x,p.y+.5,p.z),new THREE.Vector3(caso(2.6),1.6+Math.random()*1.8,caso(2.6)),7,1.2,.1);
       }
+    },
+    stelle(p,n=18,forza=3){
+      for(let k=0;k<n;k++){const a=k/n*Math.PI*2+Math.random();lancia(gStella,gialli[k%4],p,new THREE.Vector3(Math.cos(a)*forza*(.4+Math.random()*.6),2+Math.random()*forza,Math.sin(a)*forza*(.4+Math.random()*.6)),6,1.1,.12);}
+    },
+    /* pioggia di monete d'oro su un punto */
+    pioggia(p,n=40){
+      for(let k=0;k<n;k++) lancia(gMoneta,oro,new THREE.Vector3(p.x+caso(3),p.y+2.5+Math.random()*3.5,p.z+caso(3)),new THREE.Vector3(0,-1,0),5,1.8,.1);
     },
     coriandoli(p,n=130){
       for(let k=0;k<n;k++) lancia(gCoriandolo,carte[k%carte.length],p,new THREE.Vector3(caso(4),1.5+Math.random()*3.6,caso(4)),3.6,2.4,.1);

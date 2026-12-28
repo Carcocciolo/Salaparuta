@@ -1,12 +1,12 @@
 /* Menu, interfaccia di gioco e collegamento fra regole, scena 3D, rete e bot. */
-import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=11';
-import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=11';
-import {mossaBot} from './bot.js?v=11';
-import {creaScena} from './scene.js?v=11';
-import {miniature} from './pawns.js?v=11';
-import {ospita,entra,codiceNuovo} from './net.js?v=11';
-import {suoni,eMuto,cambiaMuto} from './audio.js?v=11';
-import {patrimonio,riepilogo} from './statistiche.js?v=11';
+import {PEDINE,NOMI_PEDINE,SEGRETO,NOMI_BOT,C,GRUPPI,COSTO_CASA,PERSI_IN_PIAZZA} from './data.js?v=12';
+import {nuovaPartita,aggiungi,azione,vivi,byId,diTurno,inDebito,puoCostruire,puoDemolire,senzaCase,edifici} from './engine.js?v=12';
+import {mossaBot} from './bot.js?v=12';
+import {creaScena} from './scene.js?v=12';
+import {miniature} from './pawns.js?v=12';
+import {ospita,entra,codiceNuovo} from './net.js?v=12';
+import {suoni,eMuto,cambiaMuto} from './audio.js?v=12';
+import {patrimonio,riepilogo} from './statistiche.js?v=12';
 
 const $=q=>document.querySelector(q);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -217,7 +217,7 @@ let timerStriscia=null;
 function striscione(titolo,sotto,colore,ms=1500){
   const e=$('#striscione');e.hidden=true;void e.offsetWidth;
   e.style.setProperty('--colore',colore);e.style.setProperty('--durata',ms+'ms');
-  e.innerHTML=`<b>${esc(titolo)}</b>${sotto?`<span>${esc(sotto)}</span>`:''}`;e.hidden=false;
+  e.innerHTML=`<i></i><b>${esc(titolo)}</b>${sotto?`<span>${esc(sotto)}</span>`:''}`;e.hidden=false;
   clearTimeout(timerStriscia);timerStriscia=setTimeout(()=>e.hidden=true,ms);
 }
 
@@ -344,6 +344,24 @@ function soldiVolanti(id,q){
   const b=r.getBoundingClientRect(),v=document.createElement('div');
   v.className='volo';v.textContent=(q>0?'+':'')+q+' €';v.style.color=q>0?'#a8e6a1':'#ffb09a';
   v.style.left=b.right+8+'px';v.style.top=b.top+'px';document.body.append(v);setTimeout(()=>v.remove(),1400);
+  volaMonete(r,scena?.schermo(id),q);
+}
+/* incasso: le monete volano dalla pedina al saldo; spesa: scappano dal saldo verso la pedina */
+function volaMonete(casella,pedina,q){
+  if(!pedina||document.hidden||!casella.animate) return;
+  const b=casella.getBoundingClientRect(),saldo={x:b.left+b.width/2,y:b.top+b.height/2};
+  const da=q>0?pedina:saldo,a=q>0?saldo:pedina,n=Math.min(14,5+Math.floor(Math.abs(q)/40));
+  for(let k=0;k<n;k++){
+    const m=document.createElement('i');m.className='moneta';m.textContent='€';document.body.append(m);
+    const mx=da.x+(Math.random()-.5)*160,my=da.y-30-Math.random()*90;
+    const passo=(p,s)=>`translate(${p.x}px,${p.y}px) scale(${s}) rotateY(${s*540}deg)`;
+    m.animate([{transform:passo(da,.3),opacity:0},{transform:passo({x:mx,y:my},1.25),opacity:1,offset:.35},{transform:passo(a,.8),opacity:1}],
+      {duration:850,delay:250+k*55,easing:'cubic-bezier(.45,.05,.35,1)',fill:'both'}).onfinish=()=>{
+        m.remove();
+        if(q>0&&casella.isConnected) casella.animate([{transform:'scale(1)'},{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:180});
+      };
+    setTimeout(()=>m.remove(),3000);
+  }
 }
 function riga(p){
   const turno=stato.phase==='play'&&diTurno(stato)?.id===p.id;

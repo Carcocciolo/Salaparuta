@@ -21,6 +21,7 @@ Aprire index.html con un doppio clic non funziona: serve un server (GitHub Pages
 | js/mappa.js | mappa 3D del paese |
 | js/effetti.js | texture ed effetti |
 | js/party.js | scritte, stelle e monete delle animazioni |
+| js/prato.js | il paesaggio intorno al tabellone |
 | js/festa.js | fuochi, onde e colonne di luce |
 | js/audio.js | suoni sintetizzati |
 | js/statistiche.js | patrimonio e riepilogo finale |
@@ -30,4 +31,4 @@ Aprire index.html con un doppio clic non funziona: serve un server (GitHub Pages
 
 Mappa del paese: © contributori OpenStreetMap (ODbL). Per aggiornarla: openstreetmap.org → Esporta, poi `python3 -I strumenti/converti.py map.osm js/mappa-dati.js`.
 
-Quando pubblichi una modifica a js/ o css/, aumenta il numero `?v=11` in index.html e negli import (tutti uguali), così i telefoni non usano la copia vecchia.
+Quando pubblichi una modifica a js/ o css/, aumenta il numero `?v=12` in index.html e negli import (tutti uguali), così i telefoni non usano la copia vecchia.
