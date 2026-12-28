@@ -1,6 +1,6 @@
 /* Modelli 3D delle caselle speciali e mappa di Salaparuta al centro. */
 import * as THREE from '../lib/three.module.min.js';
-import {C,GRUPPI} from './data.js?v=12';
+import {C,GRUPPI} from './data.js?v=13';
 
 const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.55});
 function M(g,geo,c,x=0,y=0,z=0){const o=new THREE.Mesh(geo,mat(c));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;}

@@ -1,9 +1,9 @@
 /* La mappa 3D di Salaparuta al centro del tabellone, con strade ed edifici veri
    (contributori OpenStreetMap). Il nord e' a destra, cosi' il paese riempie il tavolo. */
 import * as THREE from '../lib/three.module.min.js';
-import {C} from './data.js?v=12';
-import DATI from './mappa-dati.js?v=12';
-import {tela,mat,pezzo,cil,cono,box,compatta} from './modelli.js?v=12';
+import {C} from './data.js?v=13';
+import DATI from './mappa-dati.js?v=13';
+import {tela,mat,pezzo,cil,cono,box,compatta} from './modelli.js?v=13';
 
 /* riquadro del tavolo occupato dalla mappa */
 export const AREA={x0:-4.93,x1:4.93,z0:-4.93,z1:4.93};

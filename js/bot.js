@@ -1,5 +1,5 @@
-import {C,COSTO_CASA} from './data.js?v=12';
-import {vivi,byId,diTurno,gruppo,senzaCase,puoCostruire,puoDemolire,scambioValido,inDebito} from './engine.js?v=12';
+import {C,COSTO_CASA} from './data.js?v=13';
+import {vivi,byId,diTurno,gruppo,senzaCase,puoCostruire,puoDemolire,scambioValido,inDebito} from './engine.js?v=13';
 
 /* riserva: contanti da tenere; asta: quanto si spinge; margine: soldi in piu' prima di costruire;
    attesa: eventi fra due proposte; premio: quanto offre negli scambi; soglia: guadagno minimo per accettare */

@@ -1,6 +1,6 @@
 /* Il paesaggio intorno al tabellone: prato, vialetto, alberi, aiuole, casette, fontana e mongolfiere. */
 import * as THREE from '../lib/three.module.min.js';
-import {tela,mat,pezzo,box,cil,cono,sfera,compatta} from './modelli.js?v=12';
+import {tela,mat,pezzo,box,cil,cono,sfera,compatta} from './modelli.js?v=13';
 
 const Y=-.52;
 /* caso ripetibile: il paesaggio e' uguale per tutti e a ogni partita */

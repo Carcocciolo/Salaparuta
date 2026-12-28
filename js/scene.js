@@ -1,14 +1,14 @@
 /* Tavolo 3D, telecamera e animazioni. */
 import * as THREE from '../lib/three.module.min.js';
-import {C,GRUPPI} from './data.js?v=12';
-import {creaPedina} from './pawns.js?v=12';
-import {creaDadi} from './dice.js?v=12';
-import {MODELLI,LUCI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=12';
-import {creaMappa} from './mappa.js?v=12';
-import {grana,creaParticelle} from './effetti.js?v=12';
-import {creaFesta} from './festa.js?v=12';
-import {creaPrato} from './prato.js?v=12';
-import {CICCIO,scritta,stella,moneta} from './party.js?v=12';
+import {C,GRUPPI} from './data.js?v=13';
+import {creaPedina} from './pawns.js?v=13';
+import {creaDadi} from './dice.js?v=13';
+import {MODELLI,LUCI,tela,compatta,pezzo,cil,mat} from './modelli.js?v=13';
+import {creaMappa} from './mappa.js?v=13';
+import {grana,creaParticelle} from './effetti.js?v=13';
+import {creaFesta} from './festa.js?v=13';
+import {creaPrato} from './prato.js?v=13';
+import {CICCIO,scritta,stella,moneta} from './party.js?v=13';
 
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const caso=a=>(Math.random()-.5)*a;
@@ -111,7 +111,7 @@ export function creaScena(contenitore,{alTocco=()=>{},alTieni=()=>{},alHover=()=
   const festa3d=creaFesta(scena);
   const cam=new THREE.PerspectiveCamera(42,1,.1,100);
   scena.add(new THREE.HemisphereLight(0xffffff,0x93b878,2.15));
-  scena.fog=new THREE.Fog(0xbfe6ff,55,120);
+  scena.fog=new THREE.Fog(0xbfe6ff,55,120);scena.background=new THREE.Color(0xbfe6ff);
   const sole=new THREE.DirectionalLight(0xfff1d6,1.85);sole.position.set(11,11,7);sole.castShadow=true;
   sole.shadow.mapSize.set(2048,2048);Object.assign(sole.shadow.camera,{left:-12,right:12,top:12,bottom:-12});
   sole.shadow.bias=-.0005;sole.shadow.radius=4;scena.add(sole);
